@@ -5,7 +5,7 @@ schema = 1
 [upstream]
 package = "webklex/laravel-imap"
 version = "6.2.0"
-commit = "57609df58c2f4ef625e4d90a47d8615cfb15f925"     # the full commit SHA of that release
+commit = "57609df58c2f4ef625e4d90a47d8615cfb15f925"
 license = "MIT"
 url = "https://github.com/Webklex/laravel-imap"
 
@@ -15,7 +15,12 @@ image = "dunglas/frankenphp:1.13.1-php8.5-bookworm@sha256:0e36938ef0ec00d872c1cb
 php = "8.5"
 
 [environment.packages]
+"laravel/framework" = "v13.47.0"
+"nesbot/carbon" = "3.15.2"
+"symfony/http-foundation" = "v8.2.1"
+"symfony/mime" = "v8.2.1"
 "webklex/laravel-imap" = "6.2.0"
+"webklex/php-imap" = "6.2.0"
 
 [regenerate]
 setup = "install-php-extensions @composer >/dev/null"
@@ -23,19 +28,331 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 0
+count = 123
 source = "self"
 
 [parity]
 level = "partial"
 verified = 2026-12-15
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
+# ---------------------------------------------------------------------------
+# Configuration & ClientManager
+# ---------------------------------------------------------------------------
+
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of webklex/laravel-imap"
+id = "config.defaults"
+upstream = "config/imap.php default keys and values (date_format, default, security, accounts.default, options.*, decoding.*, flags, events, masks)"
 status = "planned"
 core = true
+
+[[ability]]
+id = "config.merge_and_access"
+upstream = "Config::make(), dot-notation get/set/has/all/clear, default account inheritance, sequential array replacement, getClientConfig()"
+status = "planned"
+core = true
+
+[[ability]]
+id = "manager.accounts"
+upstream = "ClientManager::account(), ClientManager::make(), setDefaultAccount(), cached account clients"
+status = "planned"
+core = true
+
+# ---------------------------------------------------------------------------
+# Connection, TLS, Authentication & Lifecycle
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "client.connect_tls"
+upstream = "Client::connect() over implicit TLS (ssl/tls) and STARTTLS with certificate verification enabled by default"
+status = "planned"
+core = true
+
+[[ability]]
+id = "client.login"
+upstream = "ImapProtocol::login() (RFC 3501 LOGIN)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "client.xoauth2"
+upstream = "ImapProtocol::authenticate() (AUTHENTICATE XOAUTH2 with continuation challenge handling)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "client.lifecycle"
+upstream = "Client::disconnect() (LOGOUT), reconnect(), isConnected(), checkConnection(), clone(), timeout, ImapProtocol::noop()"
+status = "planned"
+core = true
+
+[[ability]]
+id = "client.capabilities"
+upstream = "ImapProtocol::getCapabilities() (RFC 3501 CAPABILITY)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "client.id_and_quota"
+upstream = "Client::Id() (RFC 2971 ID), Client::getQuota() (GETQUOTA), Client::getQuotaRoot() (GETQUOTAROOT)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "client.expunge"
+upstream = "Client::expunge() (RFC 3501 EXPUNGE)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "client.proxy"
+upstream = "Account proxy configuration (socket, request_fulluri, username, password)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "protocol.legacy_ext_imap"
+upstream = "LegacyProtocol via PHP ext-imap (legacy-imap, pop3, nntp)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "security.plaintext_auth_guard"
+upstream = "Client/ImapProtocol plaintext LOGIN/XOAUTH2 over unencrypted TCP"
+status = "planned"
+core = true
+
+[[ability]]
+id = "security.tls_verification_and_version"
+upstream = "Protocol TLS version negotiation and validate_cert certificate verification opt-out"
+status = "planned"
+core = true
+
+# ---------------------------------------------------------------------------
+# Encoding & Wire Safety
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "encoding.utf7_imap"
+upstream = "Modified UTF-7 (RFC 3501 UTF7-IMAP) folder name encoding and decoding"
+status = "planned"
+core = true
+
+[[ability]]
+id = "encoding.charset_aliases"
+upstream = "EncodingAliases::get() charset alias resolution and charset conversion to UTF-8"
+status = "planned"
+core = true
+
+[[ability]]
+id = "protocol.wire_quoting_and_limits"
+upstream = "RFC 3501 quoted strings, synchronizing literals, atom validation, internal tags, and line/literal/response/depth limits"
+status = "planned"
+core = true
+
+# ---------------------------------------------------------------------------
+# Folders
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "folder.list"
+upstream = "Client::getFolders() (hierarchical and flat LIST), getFolder(), getFolderByName(), getFolderByPath(), folder attributes and delimiter"
+status = "planned"
+core = true
+
+[[ability]]
+id = "folder.list_with_status"
+upstream = "Client::getFoldersWithStatus() and Folder::loadStatus()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "folder.select_examine_status"
+upstream = "Client::openFolder(), checkFolder(), Folder::select(), Folder::examine(), Folder::status()"
+status = "planned"
+core = true
+
+[[ability]]
+id = "folder.crud"
+upstream = "Client::createFolder(), deleteFolder(), Folder::rename()/move(), Folder::delete()"
+status = "planned"
+core = true
+
+[[ability]]
+id = "folder.subscribe"
+upstream = "Folder::subscribe() and Folder::unsubscribe()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "folder.append"
+upstream = "Folder::appendMessage() (RFC 3501 APPEND with flags and internal date)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "folder.overview"
+upstream = "Folder::overview() (sequence range UID map and RFC822.HEADER attributes)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "folder.idle"
+upstream = "Folder::idle(), ImapProtocol::idle(), ImapProtocol::done() (RFC 2177 IDLE with timeout and new-message callback)"
+status = "planned"
+core = true
+
+# ---------------------------------------------------------------------------
+# Search Query Builder (Query & WhereQuery)
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "query.flag_criteria"
+upstream = "WhereQuery flag criteria (whereAll, whereSeen, whereUnseen, whereAnswered, whereUnanswered, whereDeleted, whereUndeleted, whereRecent, whereOld, whereNew, whereUnflagged, whereFlagged)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "query.string_criteria"
+upstream = "WhereQuery string criteria (whereFrom, whereTo, whereCc, whereBcc, whereSubject, whereText, whereBody, whereKeyword, whereUnkeyword)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "query.date_criteria"
+upstream = "WhereQuery date criteria (whereSince, whereBefore, whereOn, date_format, unescaped_search_dates, date validation)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "query.uid_criteria"
+upstream = "WhereQuery UID criteria (whereUid, whereUidIn) and Query UID range helpers (getByUidGreater*, getByUidLower*, filter)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "query.header_and_custom"
+upstream = "WhereQuery header and custom criteria (whereHeader, whereMessageId, whereInReplyTo, whereNoXSpam, whereIsXSpam, whereCustom)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "query.combinators"
+upstream = "WhereQuery combinators (orWhere, andWhere, whereNot, when, unless, magic negation and short aliases)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "query.execution_and_pagination"
+upstream = "Query execution (search, count, get, chunked, paginate, limit, page, fetch order/body/flags, leaveUnread, markAsRead, sequence, softFail, errors, getMessageByUid/Msgn)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "security.query_escaping"
+upstream = "WhereQuery and ImapProtocol::search() quoting/literal-encoding and header-name validation"
+status = "planned"
+core = true
+
+[[ability]]
+id = "query.where_language_and_flagged"
+upstream = "WhereQuery::whereLanguage() and zero-argument whereFlagged()"
+status = "planned"
+core = false
+
+# ---------------------------------------------------------------------------
+# Messages, Headers, MIME, BODYSTRUCTURE, Flags & Attachments
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "message.parse_raw"
+upstream = "Message::fromString(), Message::fromFile(), Message::make(), parseRawHeader/Body/Flags(), Message::save()"
+status = "planned"
+core = true
+
+[[ability]]
+id = "message.headers_and_addresses"
+upstream = "Header attributes, RFC 2047 decoding, RFC 2231 continuations, date/priority parsing, Address, Attribute"
+status = "planned"
+core = true
+
+[[ability]]
+id = "message.bodies"
+upstream = "Message::hasTextBody(), getTextBody(), hasHTMLBody(), getHTMLBody(), getBodies(), getRawBody(), transfer and charset decoding"
+status = "planned"
+core = true
+
+[[ability]]
+id = "message.bodystructure"
+upstream = "Bounded RFC 3501 BODYSTRUCTURE / BODY parser with depth and part count limits"
+status = "planned"
+core = true
+
+[[ability]]
+id = "message.attachments"
+upstream = "Message::getAttachments(), hasAttachments(), Part::isAttachment(), Attachment metadata/hash/extension, bounded streaming save and safe filename sanitization"
+status = "planned"
+core = true
+
+[[ability]]
+id = "message.masks"
+upstream = "MessageMask (getHTMLBodyWithEmbeddedBase64Images, getCustomHTMLBody) and AttachmentMask (getContentBase64Encoded, getImageSrc)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "message.flags"
+upstream = "Message::setFlag()/addFlag(), unsetFlag()/removeFlag(), getFlags(), hasFlag(), FlagCollection"
+status = "planned"
+core = true
+
+[[ability]]
+id = "message.copy_move_delete_restore"
+upstream = "Message::copy(), move(), delete() (force_move and expunge), restore(), is(), thread()"
+status = "planned"
+core = true
+
+[[ability]]
+id = "message.peek_uses_body_peek"
+upstream = "Message::peek() fetching body without mutating \\Seen flag"
+status = "planned"
+core = true
+
+[[ability]]
+id = "header.spoofing_detection"
+upstream = "Header::detectSpoofing() (security.detect_spoofing and detect_spoofing_exception)"
+status = "planned"
+core = false
+
+# ---------------------------------------------------------------------------
+# Laravel Integration (webklex/laravel-imap)
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "laravel.service_provider"
+upstream = "Webklex\\IMAP\\Providers\\LaravelServiceProvider config registration and ClientManager/Client singletons"
+status = "planned"
+core = true
+
+[[ability]]
+id = "laravel.config_env"
+upstream = "config/imap.php IMAP_* environment variables (DEFAULT_ACCOUNT, HOST, PORT, PROTOCOL, ENCRYPTION, VALIDATE_CERT, USERNAME, PASSWORD, AUTHENTICATION)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "laravel.facade"
+upstream = "Webklex\\IMAP\\Facades\\Client facade (account, make, default client forwarding)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "laravel.events"
+upstream = "Laravel IMAP events (MessageNew/Deleted/Moved/Copied/Restored, FolderNew/Deleted/Moved, FlagNew/Deleted)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "laravel.idle_command"
+upstream = "Webklex\\IMAP\\Commands\\ImapIdleCommand (imap:idle command runner and onNewMessage hook)"
+status = "planned"
+core = false

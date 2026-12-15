@@ -1,0 +1,23 @@
+{
+  "group": "imap-sessions",
+  "description": "End-to-end IMAP4rev1 sessions run by webklex/php-imap 6.2.0 against the deterministic in-process mock_imapd.php server",
+  "cases": [
+    { "id": "session-login-and-capabilities", "scenario": "login_and_capabilities" },
+    { "id": "session-login-invalid-credentials", "scenario": "login_invalid_credentials" },
+    { "id": "session-xoauth2-success", "scenario": "xoauth2_success" },
+    { "id": "session-xoauth2-failure", "scenario": "xoauth2_failure" },
+    { "id": "session-id-and-quota", "scenario": "id_and_quota" },
+    { "id": "session-folders-hierarchical-and-flat", "scenario": "folders_hierarchical_and_flat" },
+    { "id": "session-folders-with-status", "scenario": "folders_with_status" },
+    { "id": "session-folder-crud-and-subscribe", "scenario": "folder_crud_and_subscribe" },
+    { "id": "session-select-examine-status", "scenario": "select_examine_status" },
+    { "id": "session-search-and-fetch-messages", "scenario": "search_and_fetch_messages" },
+    { "id": "session-fetch-order-and-pagination", "scenario": "fetch_order_and_pagination" },
+    { "id": "session-overview", "scenario": "overview" },
+    { "id": "session-flags-set-unset", "scenario": "flags_set_unset" },
+    { "id": "session-append-copy-move", "scenario": "append_copy_move" },
+    { "id": "session-delete-restore-expunge", "scenario": "delete_restore_expunge" },
+    { "id": "session-idle-new-message", "scenario": "idle_new_message" },
+    { "id": "session-message-thread", "scenario": "message_thread" }
+  ]
+}

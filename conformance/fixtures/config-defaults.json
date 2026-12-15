@@ -1,0 +1,241 @@
+{
+    "provenance": {
+        "generator": "conformance/php/generate.php",
+        "php_major_minor": "8.5",
+        "packages": {
+            "webklex/php-imap": "6.2.0",
+            "webklex/laravel-imap": "6.2.0"
+        }
+    },
+    "cases": [
+        {
+            "id": "cfg-date-format",
+            "key": "date_format",
+            "value": "d-M-Y"
+        },
+        {
+            "id": "cfg-default-account",
+            "key": "default",
+            "value": "default"
+        },
+        {
+            "id": "cfg-security",
+            "key": "security",
+            "value": {
+                "detect_spoofing": true,
+                "detect_spoofing_exception": false,
+                "sanitize_filenames": true
+            }
+        },
+        {
+            "id": "cfg-account-default",
+            "key": "accounts.default",
+            "value": {
+                "host": "localhost",
+                "port": 993,
+                "protocol": "imap",
+                "encryption": "ssl",
+                "validate_cert": true,
+                "username": "root@example.com",
+                "password": "",
+                "authentication": null,
+                "rfc": "RFC822",
+                "proxy": {
+                    "socket": null,
+                    "request_fulluri": false,
+                    "username": null,
+                    "password": null
+                },
+                "timeout": 30,
+                "extensions": []
+            }
+        },
+        {
+            "id": "cfg-options-delimiter",
+            "key": "options.delimiter",
+            "value": "/"
+        },
+        {
+            "id": "cfg-options-fetch",
+            "key": "options.fetch",
+            "value": 2
+        },
+        {
+            "id": "cfg-options-sequence",
+            "key": "options.sequence",
+            "value": 1
+        },
+        {
+            "id": "cfg-options-fetch-body",
+            "key": "options.fetch_body",
+            "value": true
+        },
+        {
+            "id": "cfg-options-fetch-flags",
+            "key": "options.fetch_flags",
+            "value": true
+        },
+        {
+            "id": "cfg-options-soft-fail",
+            "key": "options.soft_fail",
+            "value": false
+        },
+        {
+            "id": "cfg-options-rfc822",
+            "key": "options.rfc822",
+            "value": true
+        },
+        {
+            "id": "cfg-options-debug",
+            "key": "options.debug",
+            "value": false
+        },
+        {
+            "id": "cfg-options-unescaped-search-dates",
+            "key": "options.unescaped_search_dates",
+            "value": false
+        },
+        {
+            "id": "cfg-options-uid-cache",
+            "key": "options.uid_cache",
+            "value": true
+        },
+        {
+            "id": "cfg-options-message-key",
+            "key": "options.message_key",
+            "value": "list"
+        },
+        {
+            "id": "cfg-options-fetch-order",
+            "key": "options.fetch_order",
+            "value": "asc"
+        },
+        {
+            "id": "cfg-options-dispositions",
+            "key": "options.dispositions",
+            "value": [
+                "attachment",
+                "inline"
+            ]
+        },
+        {
+            "id": "cfg-options-common-folders",
+            "key": "options.common_folders",
+            "value": {
+                "root": "INBOX",
+                "junk": "INBOX/Junk",
+                "draft": "INBOX/Drafts",
+                "sent": "INBOX/Sent",
+                "trash": "INBOX/Trash"
+            }
+        },
+        {
+            "id": "cfg-decoding-options",
+            "key": "decoding.options",
+            "value": {
+                "header": "utf-8",
+                "message": "utf-8",
+                "attachment": "utf-8"
+            }
+        },
+        {
+            "id": "cfg-flags",
+            "key": "flags",
+            "value": [
+                "recent",
+                "flagged",
+                "answered",
+                "deleted",
+                "seen",
+                "draft"
+            ]
+        },
+        {
+            "id": "cfg-laravel-account-default",
+            "key": "accounts.default",
+            "value": {
+                "host": "localhost",
+                "port": 993,
+                "protocol": "imap",
+                "encryption": "ssl",
+                "validate_cert": true,
+                "username": "root@example.com",
+                "password": "",
+                "authentication": null,
+                "proxy": {
+                    "socket": null,
+                    "request_fulluri": false,
+                    "username": null,
+                    "password": null
+                },
+                "timeout": 30,
+                "extensions": []
+            }
+        },
+        {
+            "id": "cfg-merge-inherit-default",
+            "account": "support",
+            "value": {
+                "host": "mail.example.test",
+                "port": 993,
+                "protocol": "imap",
+                "encryption": "ssl",
+                "validate_cert": true,
+                "username": "support@example.test",
+                "password": "",
+                "authentication": null,
+                "rfc": "RFC822",
+                "proxy": {
+                    "socket": null,
+                    "request_fulluri": false,
+                    "username": null,
+                    "password": null
+                },
+                "timeout": 30,
+                "extensions": []
+            }
+        },
+        {
+            "id": "cfg-merge-disable-default-inherit",
+            "account": "isolated",
+            "value": {
+                "host": "isolated.example.test",
+                "port": 1993
+            }
+        },
+        {
+            "id": "cfg-merge-replace-sequential-flags",
+            "values": {
+                "flags": [
+                    "seen",
+                    "flagged"
+                ],
+                "options.dispositions": [
+                    "attachment"
+                ],
+                "options.fetch_order": "asc"
+            }
+        },
+        {
+            "id": "cfg-manager-make-and-account",
+            "default": {
+                "host": "imap.example.test",
+                "port": 993,
+                "encryption": "ssl",
+                "username": "alice@example.test"
+            },
+            "billing": {
+                "host": "billing.example.test",
+                "port": 143,
+                "encryption": "starttls",
+                "username": "billing@example.test"
+            },
+            "adhoc": {
+                "host": "adhoc.example.test",
+                "port": 993,
+                "encryption": "ssl",
+                "username": "adhoc@example.test"
+            }
+        }
+    ]
+}

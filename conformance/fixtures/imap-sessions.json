@@ -1,0 +1,393 @@
+{
+    "provenance": {
+        "generator": "conformance/php/generate.php",
+        "php_major_minor": "8.5",
+        "packages": {
+            "webklex/php-imap": "6.2.0",
+            "webklex/laravel-imap": "6.2.0"
+        }
+    },
+    "cases": [
+        {
+            "id": "session-login-and-capabilities",
+            "connected": true,
+            "capabilities": [
+                "CAPABILITY",
+                "IMAP4rev1",
+                "IDLE",
+                "MOVE",
+                "ID",
+                "QUOTA",
+                "LITERAL+"
+            ],
+            "noop_ok": true,
+            "after_disconnect": false
+        },
+        {
+            "id": "session-login-invalid-credentials",
+            "error_class": "ImapServerErrorException"
+        },
+        {
+            "id": "session-xoauth2-success",
+            "connected": true
+        },
+        {
+            "id": "session-xoauth2-failure",
+            "error_class": "ResponseException"
+        },
+        {
+            "id": "session-id-and-quota",
+            "server_id": [
+                "ID (\"name\" \"mock-imapd\" \"version\" \"1.0.0\")\r\n",
+                "OK ID completed\r\n"
+            ],
+            "quota": [
+                [
+                    "QUOTA",
+                    "#user/bob@example.test",
+                    [
+                        "STORAGE",
+                        "128",
+                        "10240"
+                    ]
+                ],
+                [
+                    "OK",
+                    "GETQUOTA",
+                    "completed"
+                ]
+            ],
+            "quota_root": [
+                [
+                    "QUOTAROOT",
+                    "INBOX",
+                    "#user/bob@example.test"
+                ],
+                [
+                    "QUOTA",
+                    "#user/bob@example.test",
+                    [
+                        "STORAGE",
+                        "128",
+                        "10240"
+                    ]
+                ],
+                [
+                    "OK",
+                    "GETQUOTAROOT",
+                    "completed"
+                ]
+            ]
+        },
+        {
+            "id": "session-folders-hierarchical-and-flat",
+            "hierarchical": [
+                {
+                    "path": "INBOX",
+                    "full_name": "INBOX",
+                    "name": "INBOX",
+                    "delimiter": "/",
+                    "no_inferiors": false,
+                    "no_select": false,
+                    "marked": true,
+                    "has_children": true,
+                    "referral": false,
+                    "children": [
+                        {
+                            "path": "INBOX/Archive",
+                            "full_name": "INBOX/Archive",
+                            "name": "Archive",
+                            "delimiter": "/",
+                            "no_inferiors": false,
+                            "no_select": false,
+                            "marked": false,
+                            "has_children": false,
+                            "referral": false,
+                            "children": []
+                        },
+                        {
+                            "path": "INBOX/Entw&APw-rfe",
+                            "full_name": "INBOX/Entwürfe",
+                            "name": "Entwürfe",
+                            "delimiter": "/",
+                            "no_inferiors": false,
+                            "no_select": false,
+                            "marked": false,
+                            "has_children": false,
+                            "referral": false,
+                            "children": []
+                        },
+                        {
+                            "path": "INBOX/Sent",
+                            "full_name": "INBOX/Sent",
+                            "name": "Sent",
+                            "delimiter": "/",
+                            "no_inferiors": false,
+                            "no_select": false,
+                            "marked": false,
+                            "has_children": false,
+                            "referral": false,
+                            "children": []
+                        },
+                        {
+                            "path": "INBOX/Trash",
+                            "full_name": "INBOX/Trash",
+                            "name": "Trash",
+                            "delimiter": "/",
+                            "no_inferiors": false,
+                            "no_select": false,
+                            "marked": false,
+                            "has_children": false,
+                            "referral": false,
+                            "children": []
+                        }
+                    ]
+                }
+            ],
+            "flat": [
+                {
+                    "path": "INBOX",
+                    "full_name": "INBOX",
+                    "name": "INBOX",
+                    "delimiter": "/",
+                    "no_inferiors": false,
+                    "no_select": false,
+                    "marked": true,
+                    "has_children": true,
+                    "referral": false,
+                    "children": []
+                },
+                {
+                    "path": "INBOX/Archive",
+                    "full_name": "INBOX/Archive",
+                    "name": "Archive",
+                    "delimiter": "/",
+                    "no_inferiors": false,
+                    "no_select": false,
+                    "marked": false,
+                    "has_children": false,
+                    "referral": false,
+                    "children": []
+                },
+                {
+                    "path": "INBOX/Entw&APw-rfe",
+                    "full_name": "INBOX/Entwürfe",
+                    "name": "Entwürfe",
+                    "delimiter": "/",
+                    "no_inferiors": false,
+                    "no_select": false,
+                    "marked": false,
+                    "has_children": false,
+                    "referral": false,
+                    "children": []
+                },
+                {
+                    "path": "INBOX/Sent",
+                    "full_name": "INBOX/Sent",
+                    "name": "Sent",
+                    "delimiter": "/",
+                    "no_inferiors": false,
+                    "no_select": false,
+                    "marked": false,
+                    "has_children": false,
+                    "referral": false,
+                    "children": []
+                },
+                {
+                    "path": "INBOX/Trash",
+                    "full_name": "INBOX/Trash",
+                    "name": "Trash",
+                    "delimiter": "/",
+                    "no_inferiors": false,
+                    "no_select": false,
+                    "marked": false,
+                    "has_children": false,
+                    "referral": false,
+                    "children": []
+                }
+            ],
+            "by_name_path": "INBOX/Entw&APw-rfe",
+            "by_name_full_name": "INBOX/Entwürfe",
+            "by_path_name": "Entwürfe"
+        },
+        {
+            "id": "session-folders-with-status",
+            "folders": [
+                {
+                    "path": "INBOX",
+                    "exists": 2,
+                    "recent": 1,
+                    "uidvalidity": 1001,
+                    "uidnext": 103
+                },
+                {
+                    "path": "INBOX/Archive",
+                    "exists": 0,
+                    "recent": 0,
+                    "uidvalidity": 1002,
+                    "uidnext": 201
+                },
+                {
+                    "path": "INBOX/Entw&APw-rfe",
+                    "exists": 0,
+                    "recent": 0,
+                    "uidvalidity": 1003,
+                    "uidnext": 301
+                },
+                {
+                    "path": "INBOX/Sent",
+                    "exists": 1,
+                    "recent": 0,
+                    "uidvalidity": 1004,
+                    "uidnext": 402
+                },
+                {
+                    "path": "INBOX/Trash",
+                    "exists": 0,
+                    "recent": 0,
+                    "uidvalidity": 1005,
+                    "uidnext": 501
+                }
+            ]
+        },
+        {
+            "id": "session-folder-crud-and-subscribe",
+            "created_path": "INBOX/Projects/Caf&AOk-",
+            "created_full_name": "INBOX/Projects/Café",
+            "renamed_exists": true,
+            "deleted_absent": true
+        },
+        {
+            "id": "session-select-examine-status",
+            "select": {
+                "exists": 2,
+                "recent": 1,
+                "uidvalidity": 1001,
+                "uidnext": 103,
+                "unseen": 2
+            },
+            "examine": {
+                "exists": 2,
+                "recent": 1,
+                "uidvalidity": 1001,
+                "uidnext": 103
+            },
+            "status": {
+                "messages": 2,
+                "recent": 1,
+                "uidnext": 103,
+                "uidvalidity": 1001,
+                "unseen": 1
+            }
+        },
+        {
+            "id": "session-search-and-fetch-messages",
+            "all_count": 2,
+            "unseen_count_after_fetch": 1,
+            "from_alice_uids": [
+                101
+            ],
+            "by_uid_subject": "Quarterly Report Café",
+            "by_msgn_subject": "Re: Quarterly Report",
+            "messages": [
+                {
+                    "uid": 101,
+                    "msgn": 1,
+                    "subject": "Quarterly Report Café",
+                    "from": "Alice Example <alice@example.test>",
+                    "flags": [
+                        "Seen"
+                    ],
+                    "text_body": "Hello Bob, here is the quarterly report.",
+                    "has_html": true
+                },
+                {
+                    "uid": 102,
+                    "msgn": 2,
+                    "subject": "Re: Quarterly Report",
+                    "from": "Carol Example <carol@example.test>",
+                    "flags": [
+                        "Recent"
+                    ],
+                    "text_body": "Thanks Alice, looks good to me.",
+                    "has_html": false
+                }
+            ]
+        },
+        {
+            "id": "session-fetch-order-and-pagination",
+            "desc_uids": [
+                102,
+                101
+            ],
+            "page1_uids": [
+                101
+            ],
+            "page2_uids": [
+                102
+            ],
+            "uid_greater_101": [
+                102
+            ]
+        },
+        {
+            "id": "session-overview",
+            "overview": {
+                "101": {
+                    "subject": "Quarterly Report Café",
+                    "message_id": "msg-1@example.test"
+                },
+                "102": {
+                    "subject": "Re: Quarterly Report",
+                    "message_id": "msg-2@example.test"
+                }
+            }
+        },
+        {
+            "id": "session-flags-set-unset",
+            "has_flagged_after_set": true,
+            "flags_after_set": [
+                "Seen",
+                "Flagged"
+            ],
+            "has_flagged_after_unset": false,
+            "flags_after_unset": [
+                "Seen"
+            ]
+        },
+        {
+            "id": "session-append-copy-move",
+            "inbox_messages_after_append": 3,
+            "copied_uid": 201,
+            "moved_uid": 501,
+            "inbox_messages_after_move": 2,
+            "archive_messages_after_copy": 1,
+            "trash_messages_after_move": 1
+        },
+        {
+            "id": "session-delete-restore-expunge",
+            "has_deleted_before_restore": true,
+            "has_deleted_after_restore": false,
+            "inbox_messages_after_expunge": 1
+        },
+        {
+            "id": "session-idle-new-message",
+            "exists_line": "* 3 EXISTS",
+            "done_ok": true,
+            "received": {
+                "msgn": 3,
+                "subject": "New Idle Arrival",
+                "from": "Idle Sender <idle@example.test>",
+                "text_body": "Arrived during IMAP IDLE."
+            }
+        },
+        {
+            "id": "session-message-thread",
+            "thread_count": 2,
+            "message_ids": [
+                "msg-1@example.test",
+                "msg-2@example.test"
+            ]
+        }
+    ]
+}

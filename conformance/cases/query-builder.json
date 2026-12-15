@@ -1,0 +1,97 @@
+{
+  "group": "query-builder",
+  "description": "WhereQuery compilation, date formatting, combinators, and validation errors",
+  "cases": [
+    { "id": "query-all", "ops": [["whereAll"]] },
+    { "id": "query-seen", "ops": [["whereSeen"]] },
+    { "id": "query-unseen", "ops": [["whereUnseen"]] },
+    { "id": "query-answered", "ops": [["whereAnswered"]] },
+    { "id": "query-unanswered", "ops": [["whereUnanswered"]] },
+    { "id": "query-deleted", "ops": [["whereDeleted"]] },
+    { "id": "query-undeleted", "ops": [["whereUndeleted"]] },
+    { "id": "query-recent", "ops": [["whereRecent"]] },
+    { "id": "query-old", "ops": [["whereOld"]] },
+    { "id": "query-new", "ops": [["whereNew"]] },
+    { "id": "query-unflagged", "ops": [["whereUnflagged"]] },
+    { "id": "query-flagged-raw", "ops": [["where", "FLAGGED"]] },
+    { "id": "query-from", "ops": [["whereFrom", "alice@example.test"]] },
+    { "id": "query-to", "ops": [["whereTo", "bob@example.test"]] },
+    { "id": "query-cc", "ops": [["whereCc", "carol@example.test"]] },
+    { "id": "query-bcc", "ops": [["whereBcc", "audit@example.test"]] },
+    { "id": "query-subject", "ops": [["whereSubject", "Quarterly Report"]] },
+    { "id": "query-text", "ops": [["whereText", "invoice"]] },
+    { "id": "query-body", "ops": [["whereBody", "summary"]] },
+    { "id": "query-keyword", "ops": [["whereKeyword", "$Important"]] },
+    { "id": "query-unkeyword", "ops": [["whereUnkeyword", "$Junk"]] },
+    { "id": "query-since-default", "ops": [["whereSince", "2026-12-01"]] },
+    { "id": "query-before-default", "ops": [["whereBefore", "2026-12-31"]] },
+    { "id": "query-on-default", "ops": [["whereOn", "2026-12-15"]] },
+    {
+      "id": "query-since-unescaped",
+      "config": { "options": { "unescaped_search_dates": true } },
+      "ops": [["whereSince", "2026-12-01"], ["whereBefore", "2026-12-31"]]
+    },
+    {
+      "id": "query-custom-date-format",
+      "config": { "date_format": "d M Y" },
+      "ops": [["whereOn", "2026-12-15"]]
+    },
+    { "id": "query-uid-single", "ops": [["whereUid", 101]] },
+    { "id": "query-uid-in", "ops": [["whereUidIn", [101, 102, 105]]] },
+    { "id": "query-message-id", "ops": [["whereMessageId", "msg-1@example.test"]] },
+    { "id": "query-in-reply-to", "ops": [["whereInReplyTo", "msg-1@example.test"]] },
+    { "id": "query-no-x-spam", "ops": [["whereNoXSpam"]] },
+    { "id": "query-is-x-spam", "ops": [["whereIsXSpam"]] },
+    { "id": "query-header", "ops": [["whereHeader", "X-Custom-Tag", "billing"]] },
+    { "id": "query-custom", "ops": [["where", "CUSTOM LARGER 1024"]] },
+    {
+      "id": "query-combined-unseen-from-since",
+      "ops": [["whereUnseen"], ["whereFrom", "alice@example.test"], ["whereSince", "2026-12-01"]]
+    },
+    {
+      "id": "query-or-where",
+      "ops": [["orWhere", [["whereFrom", "alice@example.test"], ["whereFrom", "carol@example.test"]]]]
+    },
+    {
+      "id": "query-not-from",
+      "ops": [["notFrom", "spam@example.test"]]
+    },
+    {
+      "id": "query-not-seen",
+      "ops": [["notSeen"]]
+    },
+    {
+      "id": "query-magic-aliases",
+      "ops": [["unseen"], ["from", "alice@example.test"]]
+    },
+    {
+      "id": "query-when-unless",
+      "ops": [
+        ["when", true, [["whereSeen"]]],
+        ["when", false, [["whereDeleted"]]],
+        ["unless", false, [["whereUnflagged"]]]
+      ]
+    },
+    {
+      "id": "query-fetch-modifiers",
+      "ops": [
+        ["whereAll"],
+        ["leaveUnread"],
+        ["setFetchBody", false],
+        ["setFetchFlags", true],
+        ["setFetchOrderDesc"],
+        ["limit", 25, 2]
+      ]
+    },
+    {
+      "id": "query-invalid-criteria",
+      "ops": [["where", "NOT_A_REAL_CRITERIA", "value"]],
+      "expect_error": "InvalidWhereQueryCriteriaException"
+    },
+    {
+      "id": "query-invalid-date",
+      "ops": [["whereSince", "not-a-valid-date-xyz"]],
+      "expect_error": "MessageSearchValidationException"
+    }
+  ]
+}

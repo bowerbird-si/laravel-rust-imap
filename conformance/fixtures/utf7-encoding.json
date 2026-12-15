@@ -1,0 +1,132 @@
+{
+    "provenance": {
+        "generator": "conformance/php/generate.php",
+        "php_major_minor": "8.5",
+        "packages": {
+            "webklex/php-imap": "6.2.0",
+            "webklex/laravel-imap": "6.2.0"
+        }
+    },
+    "cases": [
+        {
+            "id": "utf7-ascii-inbox",
+            "utf8": "INBOX",
+            "utf7_imap": "INBOX",
+            "roundtrip": "INBOX"
+        },
+        {
+            "id": "utf7-ampersand-escape",
+            "utf8": "R&D",
+            "utf7_imap": "R&-D",
+            "roundtrip": "R&D"
+        },
+        {
+            "id": "utf7-double-ampersand",
+            "utf8": "A&&B",
+            "utf7_imap": "A&-&-B",
+            "roundtrip": "A&&B"
+        },
+        {
+            "id": "utf7-french-cafe",
+            "utf8": "INBOX/Café",
+            "utf7_imap": "INBOX/Caf&AOk-",
+            "roundtrip": "INBOX/Café"
+        },
+        {
+            "id": "utf7-german-entwuerfe",
+            "utf8": "INBOX/Entwürfe",
+            "utf7_imap": "INBOX/Entw&APw-rfe",
+            "roundtrip": "INBOX/Entwürfe"
+        },
+        {
+            "id": "utf7-japanese-inbox",
+            "utf8": "INBOX/受信トレイ",
+            "utf7_imap": "INBOX/&U9dP4TDIMOwwpA-",
+            "roundtrip": "INBOX/受信トレイ"
+        },
+        {
+            "id": "utf7-mixed-amp-and-unicode",
+            "utf8": "INBOX/Übersicht & Notizen",
+            "utf7_imap": "INBOX/&ANw-bersicht &- Notizen",
+            "roundtrip": "INBOX/Übersicht & Notizen"
+        },
+        {
+            "id": "utf7-nested-path",
+            "utf8": "Archive/2026/Résumé",
+            "utf7_imap": "Archive/2026/R&AOk-sum&AOk-",
+            "roundtrip": "Archive/2026/Résumé"
+        },
+        {
+            "id": "utf7-empty",
+            "utf8": "",
+            "utf7_imap": "",
+            "roundtrip": ""
+        },
+        {
+            "id": "utf7-spanish-tilde",
+            "utf8": "INBOX/Año Nuevo",
+            "utf7_imap": "INBOX/A&APE-o Nuevo",
+            "roundtrip": "INBOX/Año Nuevo"
+        },
+        {
+            "id": "alias-utf8",
+            "input": "utf8",
+            "fallback": "UTF-8",
+            "resolved": "UTF-8"
+        },
+        {
+            "id": "alias-latin1",
+            "input": "latin1",
+            "fallback": "UTF-8",
+            "resolved": "ISO-8859-1"
+        },
+        {
+            "id": "alias-cp1252",
+            "input": "cp1252",
+            "fallback": "UTF-8",
+            "resolved": "windows-1252"
+        },
+        {
+            "id": "alias-win1252",
+            "input": "win-1252",
+            "fallback": "UTF-8",
+            "resolved": "UTF-8"
+        },
+        {
+            "id": "alias-iso88591",
+            "input": "iso88591",
+            "fallback": "UTF-8",
+            "resolved": "ISO-8859-1"
+        },
+        {
+            "id": "alias-us-ascii",
+            "input": "us-ascii",
+            "fallback": "UTF-8",
+            "resolved": "us-ascii"
+        },
+        {
+            "id": "alias-gb2312",
+            "input": "gb2312",
+            "fallback": "UTF-8",
+            "resolved": "GB2312"
+        },
+        {
+            "id": "alias-utf7-imap",
+            "input": "utf-7-imap",
+            "fallback": "UTF-8",
+            "resolved": "UTF7-IMAP"
+        },
+        {
+            "id": "alias-null-fallback",
+            "input": null,
+            "fallback": "UTF-8",
+            "resolved": "UTF-8"
+        },
+        {
+            "id": "alias-unknown-fallback",
+            "input": "x-custom-unknown-999",
+            "fallback": "ISO-8859-1",
+            "resolved": "ISO-8859-1"
+        }
+    ]
+}

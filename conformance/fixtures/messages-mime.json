@@ -1,0 +1,507 @@
+{
+    "provenance": {
+        "generator": "conformance/php/generate.php",
+        "php_major_minor": "8.5",
+        "packages": {
+            "webklex/php-imap": "6.2.0",
+            "webklex/laravel-imap": "6.2.0"
+        }
+    },
+    "cases": [
+        {
+            "id": "msg-plain-utf8",
+            "result": {
+                "subject": "Simple UTF-8 Greeting",
+                "message_id": "plain-1@example.test",
+                "in_reply_to": "",
+                "references": [],
+                "date_iso": "2026-12-15T09:00:00+00:00",
+                "priority": 0,
+                "from": [
+                    {
+                        "personal": "Alice Example",
+                        "mailbox": "alice",
+                        "host": "example.test",
+                        "mail": "alice@example.test",
+                        "full": "Alice Example <alice@example.test>"
+                    }
+                ],
+                "to": [
+                    {
+                        "personal": "Bob Example",
+                        "mailbox": "bob",
+                        "host": "example.test",
+                        "mail": "bob@example.test",
+                        "full": "Bob Example <bob@example.test>"
+                    }
+                ],
+                "cc": [],
+                "reply_to": [],
+                "has_text_body": true,
+                "text_body": "Hello Bob, café au lait!",
+                "has_html_body": false,
+                "html_body": "",
+                "has_attachments": false,
+                "attachments": []
+            }
+        },
+        {
+            "id": "msg-qp-iso8859-1",
+            "result": {
+                "subject": "Café Menu",
+                "message_id": "qp-1@example.test",
+                "in_reply_to": "",
+                "references": [],
+                "date_iso": "2026-12-15T09:15:00+00:00",
+                "priority": 0,
+                "from": [
+                    {
+                        "personal": "Alice Example",
+                        "mailbox": "alice",
+                        "host": "example.test",
+                        "mail": "alice@example.test",
+                        "full": "Alice Example <alice@example.test>"
+                    }
+                ],
+                "to": [
+                    {
+                        "personal": "Bob Example",
+                        "mailbox": "bob",
+                        "host": "example.test",
+                        "mail": "bob@example.test",
+                        "full": "Bob Example <bob@example.test>"
+                    }
+                ],
+                "cc": [],
+                "reply_to": [],
+                "has_text_body": true,
+                "text_body": "Crème brûlée at the café.",
+                "has_html_body": false,
+                "html_body": "",
+                "has_attachments": false,
+                "attachments": []
+            }
+        },
+        {
+            "id": "msg-base64-utf8",
+            "result": {
+                "subject": "Test Subject ✔",
+                "message_id": "b64-1@example.test",
+                "in_reply_to": "",
+                "references": [],
+                "date_iso": "2026-12-15T09:30:00+00:00",
+                "priority": 0,
+                "from": [
+                    {
+                        "personal": "Alice Example",
+                        "mailbox": "alice",
+                        "host": "example.test",
+                        "mail": "alice@example.test",
+                        "full": "Alice Example <alice@example.test>"
+                    }
+                ],
+                "to": [
+                    {
+                        "personal": "Bob Example",
+                        "mailbox": "bob",
+                        "host": "example.test",
+                        "mail": "bob@example.test",
+                        "full": "Bob Example <bob@example.test>"
+                    }
+                ],
+                "cc": [],
+                "reply_to": [],
+                "has_text_body": true,
+                "text_body": "Hello world 📧",
+                "has_html_body": false,
+                "html_body": "",
+                "has_attachments": false,
+                "attachments": []
+            }
+        },
+        {
+            "id": "msg-multipart-alternative",
+            "result": {
+                "subject": "Monthly Digest",
+                "message_id": "alt-1@example.test",
+                "in_reply_to": "root-0@example.test",
+                "references": [
+                    "root-0@example.test",
+                    "mid-1@example.test"
+                ],
+                "date_iso": "2026-12-15T10:00:00+00:00",
+                "priority": 1,
+                "from": [
+                    {
+                        "personal": "Alice Example",
+                        "mailbox": "alice",
+                        "host": "example.test",
+                        "mail": "alice@example.test",
+                        "full": "Alice Example <alice@example.test>"
+                    }
+                ],
+                "to": [
+                    {
+                        "personal": "Bob Example",
+                        "mailbox": "bob",
+                        "host": "example.test",
+                        "mail": "bob@example.test",
+                        "full": "Bob Example <bob@example.test>"
+                    },
+                    {
+                        "personal": "Carol Example",
+                        "mailbox": "carol",
+                        "host": "example.test",
+                        "mail": "carol@example.test",
+                        "full": "Carol Example <carol@example.test>"
+                    }
+                ],
+                "cc": [
+                    {
+                        "personal": "Audit Desk",
+                        "mailbox": "audit",
+                        "host": "example.test",
+                        "mail": "audit@example.test",
+                        "full": "Audit Desk <audit@example.test>"
+                    }
+                ],
+                "reply_to": [
+                    {
+                        "personal": "Support Team",
+                        "mailbox": "support",
+                        "host": "example.test",
+                        "mail": "support@example.test",
+                        "full": "Support Team <support@example.test>"
+                    }
+                ],
+                "has_text_body": true,
+                "text_body": "Plain digest body.",
+                "has_html_body": true,
+                "html_body": "<h1>Monthly Digest</h1><p>HTML digest body.</p>",
+                "has_attachments": false,
+                "attachments": []
+            }
+        },
+        {
+            "id": "msg-multipart-mixed-attachments",
+            "result": {
+                "subject": "Invoice and Logo",
+                "message_id": "mixed-1@example.test",
+                "in_reply_to": "",
+                "references": [],
+                "date_iso": "2026-12-15T10:30:00+00:00",
+                "priority": 0,
+                "from": [
+                    {
+                        "personal": "Jane Van Placeholder",
+                        "mailbox": "jane",
+                        "host": "example.test",
+                        "mail": "jane@example.test",
+                        "full": "Jane Van Placeholder <jane@example.test>"
+                    }
+                ],
+                "to": [
+                    {
+                        "personal": "Bob Example",
+                        "mailbox": "bob",
+                        "host": "example.test",
+                        "mail": "bob@example.test",
+                        "full": "Bob Example <bob@example.test>"
+                    }
+                ],
+                "cc": [],
+                "reply_to": [],
+                "has_text_body": true,
+                "text_body": "See attached invoice.",
+                "has_html_body": true,
+                "html_body": "<p>See attached invoice: <img src=\"cid:logo-1@example.test\"></p>",
+                "has_attachments": true,
+                "attachments": [
+                    {
+                        "id": "00b8ee2a",
+                        "name": "notes.txt",
+                        "filename": "notes.txt",
+                        "content_type": "text/plain",
+                        "disposition": "attachment",
+                        "size": 28,
+                        "hash": "00b8ee2a",
+                        "type": "text",
+                        "content_base64": "SW52b2ljZSBub3RlcyBsaW5lIDEK",
+                        "extension": "txt",
+                        "mask_image_src": "data:text/plain;base64,SW52b2ljZSBub3RlcyBsaW5lIDEK",
+                        "mask_content_base64": "SW52b2ljZSBub3RlcyBsaW5lIDEK"
+                    },
+                    {
+                        "id": "logo-1@example.test",
+                        "name": "dot.png",
+                        "filename": "dot.png",
+                        "content_type": "image/png",
+                        "disposition": "inline",
+                        "size": 92,
+                        "hash": "75b7918e",
+                        "type": "text",
+                        "content_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                        "extension": "png",
+                        "mask_image_src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                        "mask_content_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+                    }
+                ],
+                "mask_html_embedded": "<p>See attached invoice: <img src=\"data:image/png;base64, iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=\"></p>"
+            }
+        },
+        {
+            "id": "msg-inline-text-not-attachment",
+            "result": {
+                "subject": "Inline Plain Part",
+                "message_id": "inline-1@example.test",
+                "in_reply_to": "",
+                "references": [],
+                "date_iso": "2026-12-15T11:00:00+00:00",
+                "priority": 0,
+                "from": [
+                    {
+                        "personal": "Alice Example",
+                        "mailbox": "alice",
+                        "host": "example.test",
+                        "mail": "alice@example.test",
+                        "full": "Alice Example <alice@example.test>"
+                    }
+                ],
+                "to": [
+                    {
+                        "personal": "Bob Example",
+                        "mailbox": "bob",
+                        "host": "example.test",
+                        "mail": "bob@example.test",
+                        "full": "Bob Example <bob@example.test>"
+                    }
+                ],
+                "cc": [],
+                "reply_to": [],
+                "has_text_body": true,
+                "text_body": "Inline body text without filename or CID.",
+                "has_html_body": false,
+                "html_body": "",
+                "has_attachments": false,
+                "attachments": []
+            }
+        },
+        {
+            "id": "msg-rfc2231-filename",
+            "result": {
+                "subject": "RFC 2231 Filename",
+                "message_id": "rfc2231-1@example.test",
+                "in_reply_to": "",
+                "references": [],
+                "date_iso": "2026-12-15T11:15:00+00:00",
+                "priority": 0,
+                "from": [
+                    {
+                        "personal": "Alice Example",
+                        "mailbox": "alice",
+                        "host": "example.test",
+                        "mail": "alice@example.test",
+                        "full": "Alice Example <alice@example.test>"
+                    }
+                ],
+                "to": [
+                    {
+                        "personal": "Bob Example",
+                        "mailbox": "bob",
+                        "host": "example.test",
+                        "mail": "bob@example.test",
+                        "full": "Bob Example <bob@example.test>"
+                    }
+                ],
+                "cc": [],
+                "reply_to": [],
+                "has_text_body": true,
+                "text_body": "Body text.",
+                "has_html_body": false,
+                "html_body": "",
+                "has_attachments": true,
+                "attachments": [
+                    {
+                        "id": "b5b46861",
+                        "name": "quarterly_café.csv",
+                        "filename": "quarterly_café.csv",
+                        "content_type": "application/octet-stream",
+                        "disposition": "attachment",
+                        "size": 16,
+                        "hash": "b5b46861",
+                        "type": "text",
+                        "content_base64": "YSxiLGMKMSwyLDMK",
+                        "extension": "csv"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "msg-date-edge-cases-ut",
+            "result": {
+                "subject": "UT Timezone Date",
+                "message_id": "date-ut@example.test",
+                "in_reply_to": "",
+                "references": [],
+                "date_iso": "2026-12-15T12:00:00+00:00",
+                "priority": 0,
+                "from": [
+                    {
+                        "personal": "Alice Example",
+                        "mailbox": "alice",
+                        "host": "example.test",
+                        "mail": "alice@example.test",
+                        "full": "Alice Example <alice@example.test>"
+                    }
+                ],
+                "to": [
+                    {
+                        "personal": "Bob Example",
+                        "mailbox": "bob",
+                        "host": "example.test",
+                        "mail": "bob@example.test",
+                        "full": "Bob Example <bob@example.test>"
+                    }
+                ],
+                "cc": [],
+                "reply_to": [],
+                "has_text_body": true,
+                "text_body": "Hello.",
+                "has_html_body": false,
+                "html_body": "",
+                "has_attachments": false,
+                "attachments": []
+            }
+        },
+        {
+            "id": "msg-date-edge-cases-comment",
+            "result": {
+                "subject": "Commented Date",
+                "message_id": "date-comment@example.test",
+                "in_reply_to": "",
+                "references": [],
+                "date_iso": "2026-12-15T12:00:00+00:00",
+                "priority": 0,
+                "from": [
+                    {
+                        "personal": "Alice Example",
+                        "mailbox": "alice",
+                        "host": "example.test",
+                        "mail": "alice@example.test",
+                        "full": "Alice Example <alice@example.test>"
+                    }
+                ],
+                "to": [
+                    {
+                        "personal": "Bob Example",
+                        "mailbox": "bob",
+                        "host": "example.test",
+                        "mail": "bob@example.test",
+                        "full": "Bob Example <bob@example.test>"
+                    }
+                ],
+                "cc": [],
+                "reply_to": [],
+                "has_text_body": true,
+                "text_body": "Hello.",
+                "has_html_body": false,
+                "html_body": "",
+                "has_attachments": false,
+                "attachments": []
+            }
+        },
+        {
+            "id": "msg-priority-values",
+            "result": {
+                "subject": "Low Priority",
+                "message_id": "prio-4@example.test",
+                "in_reply_to": "",
+                "references": [],
+                "date_iso": "2026-12-15T12:30:00+00:00",
+                "priority": 4,
+                "from": [
+                    {
+                        "personal": "Alice Example",
+                        "mailbox": "alice",
+                        "host": "example.test",
+                        "mail": "alice@example.test",
+                        "full": "Alice Example <alice@example.test>"
+                    }
+                ],
+                "to": [
+                    {
+                        "personal": "Bob Example",
+                        "mailbox": "bob",
+                        "host": "example.test",
+                        "mail": "bob@example.test",
+                        "full": "Bob Example <bob@example.test>"
+                    }
+                ],
+                "cc": [],
+                "reply_to": [],
+                "has_text_body": true,
+                "text_body": "Low priority note.",
+                "has_html_body": false,
+                "html_body": "",
+                "has_attachments": false,
+                "attachments": []
+            }
+        },
+        {
+            "id": "sanitize-unix-traversal",
+            "input": "../../../etc/passwd",
+            "sanitized": "etcpasswd"
+        },
+        {
+            "id": "sanitize-windows-traversal",
+            "input": "..\\..\\windows\\system32\\cmd.exe",
+            "sanitized": "windowssystem32cmd.exe"
+        },
+        {
+            "id": "sanitize-drive-letter",
+            "input": "C:\\Users\\demo\\report.pdf",
+            "sanitized": "CUsersdemoreport.pdf"
+        },
+        {
+            "id": "sanitize-double-dot",
+            "input": "test..xml",
+            "sanitized": "test.xml"
+        },
+        {
+            "id": "sanitize-null-byte",
+            "input": "invoice.pdf\u0000.sh",
+            "sanitized": "invoice.pdf.sh"
+        },
+        {
+            "id": "sanitize-rfc2047-filename",
+            "input": "=?UTF-8?Q?r=C3=A9sum=C3=A9_2026.pdf?=",
+            "sanitized": "résumé 2026.pdf"
+        },
+        {
+            "id": "attribute-ops",
+            "name": "tags",
+            "all": [
+                "alpha",
+                "beta",
+                "gamma"
+            ],
+            "first": "alpha",
+            "last": "gamma",
+            "count": 3,
+            "to_string": "alpha, beta, gamma",
+            "contains_yes": true,
+            "contains_no": false
+        },
+        {
+            "id": "address-format",
+            "address": {
+                "personal": "Alice Example",
+                "mailbox": "alice",
+                "host": "example.test",
+                "mail": "alice@example.test",
+                "full": "Alice Example <alice@example.test>"
+            },
+            "to_string": "Alice Example <alice@example.test>"
+        }
+    ]
+}

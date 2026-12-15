@@ -1,0 +1,26 @@
+{
+  "group": "utf7-encoding",
+  "description": "Modified UTF-7 (RFC 3501 UTF7-IMAP) folder name conversion and charset alias resolution",
+  "cases": [
+    { "id": "utf7-ascii-inbox", "kind": "utf7_roundtrip", "utf8": "INBOX" },
+    { "id": "utf7-ampersand-escape", "kind": "utf7_roundtrip", "utf8": "R&D" },
+    { "id": "utf7-double-ampersand", "kind": "utf7_roundtrip", "utf8": "A&&B" },
+    { "id": "utf7-french-cafe", "kind": "utf7_roundtrip", "utf8": "INBOX/Café" },
+    { "id": "utf7-german-entwuerfe", "kind": "utf7_roundtrip", "utf8": "INBOX/Entwürfe" },
+    { "id": "utf7-japanese-inbox", "kind": "utf7_roundtrip", "utf8": "INBOX/受信トレイ" },
+    { "id": "utf7-mixed-amp-and-unicode", "kind": "utf7_roundtrip", "utf8": "INBOX/Übersicht & Notizen" },
+    { "id": "utf7-nested-path", "kind": "utf7_roundtrip", "utf8": "Archive/2026/Résumé" },
+    { "id": "utf7-empty", "kind": "utf7_roundtrip", "utf8": "" },
+    { "id": "utf7-spanish-tilde", "kind": "utf7_roundtrip", "utf8": "INBOX/Año Nuevo" },
+    { "id": "alias-utf8", "kind": "charset_alias", "input": "utf8", "fallback": "UTF-8" },
+    { "id": "alias-latin1", "kind": "charset_alias", "input": "latin1", "fallback": "UTF-8" },
+    { "id": "alias-cp1252", "kind": "charset_alias", "input": "cp1252", "fallback": "UTF-8" },
+    { "id": "alias-win1252", "kind": "charset_alias", "input": "win-1252", "fallback": "UTF-8" },
+    { "id": "alias-iso88591", "kind": "charset_alias", "input": "iso88591", "fallback": "UTF-8" },
+    { "id": "alias-us-ascii", "kind": "charset_alias", "input": "us-ascii", "fallback": "UTF-8" },
+    { "id": "alias-gb2312", "kind": "charset_alias", "input": "gb2312", "fallback": "UTF-8" },
+    { "id": "alias-utf7-imap", "kind": "charset_alias", "input": "utf-7-imap", "fallback": "UTF-8" },
+    { "id": "alias-null-fallback", "kind": "charset_alias", "input": null, "fallback": "UTF-8" },
+    { "id": "alias-unknown-fallback", "kind": "charset_alias", "input": "x-custom-unknown-999", "fallback": "ISO-8859-1" }
+  ]
+}

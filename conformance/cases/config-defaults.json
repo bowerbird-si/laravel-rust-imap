@@ -1,0 +1,74 @@
+{
+  "group": "config-defaults",
+  "description": "Configuration defaults, Config::make merging, and ClientManager resolution in webklex/php-imap & webklex/laravel-imap 6.2.0",
+  "cases": [
+    { "id": "cfg-date-format", "kind": "php_config_key", "key": "date_format" },
+    { "id": "cfg-default-account", "kind": "php_config_key", "key": "default" },
+    { "id": "cfg-security", "kind": "php_config_key", "key": "security" },
+    { "id": "cfg-account-default", "kind": "php_config_key", "key": "accounts.default" },
+    { "id": "cfg-options-delimiter", "kind": "php_config_key", "key": "options.delimiter" },
+    { "id": "cfg-options-fetch", "kind": "php_config_key", "key": "options.fetch" },
+    { "id": "cfg-options-sequence", "kind": "php_config_key", "key": "options.sequence" },
+    { "id": "cfg-options-fetch-body", "kind": "php_config_key", "key": "options.fetch_body" },
+    { "id": "cfg-options-fetch-flags", "kind": "php_config_key", "key": "options.fetch_flags" },
+    { "id": "cfg-options-soft-fail", "kind": "php_config_key", "key": "options.soft_fail" },
+    { "id": "cfg-options-rfc822", "kind": "php_config_key", "key": "options.rfc822" },
+    { "id": "cfg-options-debug", "kind": "php_config_key", "key": "options.debug" },
+    { "id": "cfg-options-unescaped-search-dates", "kind": "php_config_key", "key": "options.unescaped_search_dates" },
+    { "id": "cfg-options-uid-cache", "kind": "php_config_key", "key": "options.uid_cache" },
+    { "id": "cfg-options-message-key", "kind": "php_config_key", "key": "options.message_key" },
+    { "id": "cfg-options-fetch-order", "kind": "php_config_key", "key": "options.fetch_order" },
+    { "id": "cfg-options-dispositions", "kind": "php_config_key", "key": "options.dispositions" },
+    { "id": "cfg-options-common-folders", "kind": "php_config_key", "key": "options.common_folders" },
+    { "id": "cfg-decoding-options", "kind": "php_config_key", "key": "decoding.options" },
+    { "id": "cfg-flags", "kind": "php_config_key", "key": "flags" },
+    { "id": "cfg-laravel-account-default", "kind": "laravel_config_key", "key": "accounts.default" },
+    {
+      "id": "cfg-merge-inherit-default",
+      "kind": "config_merge",
+      "input": {
+        "accounts": {
+          "support": {
+            "host": "mail.example.test",
+            "username": "support@example.test"
+          }
+        }
+      },
+      "query_account": "support"
+    },
+    {
+      "id": "cfg-merge-disable-default-inherit",
+      "kind": "config_merge",
+      "input": {
+        "default": false,
+        "accounts": {
+          "isolated": {
+            "host": "isolated.example.test",
+            "port": 1993
+          }
+        }
+      },
+      "query_account": "isolated"
+    },
+    {
+      "id": "cfg-merge-replace-sequential-flags",
+      "kind": "config_merge_key",
+      "input": {
+        "flags": ["seen", "flagged"],
+        "options": {
+          "dispositions": ["attachment"]
+        }
+      },
+      "keys": ["flags", "options.dispositions", "options.fetch_order"]
+    },
+    {
+      "id": "cfg-manager-make-and-account",
+      "kind": "client_manager",
+      "accounts": {
+        "default": { "host": "imap.example.test", "port": 993, "username": "alice@example.test" },
+        "billing": { "host": "billing.example.test", "port": 143, "encryption": "starttls", "username": "billing@example.test" }
+      },
+      "adhoc": { "host": "adhoc.example.test", "port": 993, "username": "adhoc@example.test" }
+    }
+  ]
+}
