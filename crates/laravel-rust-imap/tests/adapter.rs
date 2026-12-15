@@ -7,7 +7,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use laravel::Application;
-use laravel::config::{Config as FrameworkConfig, Env};
 use laravel_rust_imap::{
     AccountConfig, Authentication, ClientManager, Encryption, FlagDeletedEvent, FlagNewEvent, Folder,
     FolderDeletedEvent, FolderMovedEvent, FolderNewEvent, Imap, ImapConfig, ImapEvent, ImapEventBus,
@@ -37,9 +36,8 @@ async fn service_provider_registers_manager_and_facade_resolves_accounts() {
                     .with_credentials("billing@example.test", "billing-secret"),
             );
         })
-        .boot()
-        .await
-        .expect("boot app");
+        .create();
+    app.boot().await.expect("boot app");
 
     // Password is never exposed in Debug output.
     let cfg_debug = format!("{:?}", app.config().section::<ImapConfig>());
@@ -60,30 +58,30 @@ async fn service_provider_registers_manager_and_facade_resolves_accounts() {
     assert_eq!(billing.account_config().host, "billing.example.test");
     assert_eq!(billing.account_config().encryption, Encryption::StartTls);
 
-    let adhoc = Imap::make(&app, AccountConfig::new("adhoc.example.test", 993))
-        .await
-        .expect("adhoc");
+    let adhoc = Imap::make(&app, AccountConfig::new("adhoc.example.test", 993)).await;
     assert_eq!(adhoc.account_config().host, "adhoc.example.test");
 }
 
-#[test]
-fn config_env_vars_populate_imap_config_and_map_to_core() {
-    let env = Env::from_pairs([
-        ("IMAP_DEFAULT_ACCOUNT", "primary"),
-        ("IMAP_HOST", "mail.example.test"),
-        ("IMAP_PORT", "143"),
-        ("IMAP_PROTOCOL", "imap4rev1"),
-        ("IMAP_ENCRYPTION", "starttls"),
-        ("IMAP_VALIDATE_CERT", "true"),
-        ("IMAP_USERNAME", "bob@example.test"),
-        ("IMAP_PASSWORD", "oauth-bearer-token"),
-        ("IMAP_AUTHENTICATION", "oauth"),
-        ("IMAP_TIMEOUT", "45"),
-    ]);
+#[tokio::test]
+async fn config_env_vars_populate_imap_config_and_map_to_core() {
+    let app = Application::configure()
+        .with_env("IMAP_DEFAULT_ACCOUNT", "primary")
+        .with_env("IMAP_HOST", "mail.example.test")
+        .with_env("IMAP_PORT", "143")
+        .with_env("IMAP_PROTOCOL", "imap4rev1")
+        .with_env("IMAP_ENCRYPTION", "starttls")
+        .with_env("IMAP_VALIDATE_CERT", "true")
+        .with_env("IMAP_USERNAME", "bob@example.test")
+        .with_env("IMAP_PASSWORD", "oauth-bearer-token")
+        .with_env("IMAP_AUTHENTICATION", "oauth")
+        .with_env("IMAP_TIMEOUT", "45")
+        .with_providers(|providers| {
+            providers.add(ImapServiceProvider::new());
+        })
+        .create();
+    app.boot().await.expect("boot app");
 
-    let mut fw_cfg = FrameworkConfig::new();
-    fw_cfg.discover("laravel_rust_imap", &env);
-    let imap_cfg = fw_cfg.section::<ImapConfig>();
+    let imap_cfg = app.config().section::<ImapConfig>();
     assert_eq!(imap_cfg.default_account, "primary");
     assert_eq!(imap_cfg.host, "mail.example.test");
     assert_eq!(imap_cfg.port, 143);

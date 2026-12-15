@@ -52,13 +52,13 @@ fn read_timeout_secs(env: &Env) -> Option<u64> {
     raw.trim().parse().ok()
 }
 
-fn read_authentication(env: &Env) -> Option<Option<String>> {
+fn read_authentication(env: &Env) -> Option<String> {
     let raw: String = env.get("IMAP_AUTHENTICATION")?;
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("null") {
-        Some(None)
+        None
     } else {
-        Some(Some(trimmed.to_owned()))
+        Some(trimmed.to_owned())
     }
 }
 
@@ -119,7 +119,7 @@ pub struct ImapConfig {
 
     /// Optional authentication mechanism (`IMAP_AUTHENTICATION`, default `None` for `LOGIN`, or
     /// `Some("oauth")` for `XOAUTH2`).
-    #[env(with = read_authentication, default = None)]
+    #[env(with = read_authentication)]
     pub authentication: Option<String>,
 
     /// Default connection/command timeout in seconds (`IMAP_TIMEOUT`, default `30`).
@@ -127,11 +127,9 @@ pub struct ImapConfig {
     pub timeout_secs: u64,
 
     /// Additional named accounts configured programmatically in `Application::with_config`.
-    #[env(skip, default = BTreeMap::new())]
     pub accounts: BTreeMap<String, AccountConfig>,
 
     /// Protocol and parser safety bounds applied to the default account.
-    #[env(skip, default = ProtocolLimits::default())]
     pub limits: ProtocolLimits,
 }
 

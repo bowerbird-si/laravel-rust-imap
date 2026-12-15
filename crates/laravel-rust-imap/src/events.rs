@@ -1,4 +1,4 @@
-//! Laravel IMAP events matching `Webklex\IMAP\Events\*` and an in-process [`EventBus`].
+//! Laravel IMAP events matching `Webklex\IMAP\Events\*` and an in-process [`ImapEventBus`].
 
 use std::sync::{Arc, RwLock};
 
