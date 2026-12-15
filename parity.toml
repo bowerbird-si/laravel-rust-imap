@@ -32,7 +32,7 @@ count = 123
 source = "self"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-15
 
 # ---------------------------------------------------------------------------
@@ -535,29 +535,45 @@ tests = [
 [[ability]]
 id = "laravel.service_provider"
 upstream = "Webklex\\IMAP\\Providers\\LaravelServiceProvider config registration and ClientManager/Client singletons"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap/tests/adapter.rs::service_provider_registers_manager_and_facade_resolves_accounts",
+]
 
 [[ability]]
 id = "laravel.config_env"
 upstream = "config/imap.php IMAP_* environment variables (DEFAULT_ACCOUNT, HOST, PORT, PROTOCOL, ENCRYPTION, VALIDATE_CERT, USERNAME, PASSWORD, AUTHENTICATION)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap/tests/adapter.rs::config_env_vars_populate_imap_config_and_map_to_core",
+  "conformance/cases/config-defaults.json#cfg-laravel-account-default",
+]
 
 [[ability]]
 id = "laravel.facade"
 upstream = "Webklex\\IMAP\\Facades\\Client facade (account, make, default client forwarding)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap/tests/adapter.rs::service_provider_registers_manager_and_facade_resolves_accounts",
+]
 
 [[ability]]
 id = "laravel.events"
 upstream = "Laravel IMAP events (MessageNew/Deleted/Moved/Copied/Restored, FolderNew/Deleted/Moved, FlagNew/Deleted)"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-imap/tests/adapter.rs::event_bus_dispatches_all_ten_laravel_imap_events",
+]
 
 [[ability]]
 id = "laravel.idle_command"
 upstream = "Webklex\\IMAP\\Commands\\ImapIdleCommand (imap:idle command runner and onNewMessage hook)"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-imap/tests/adapter.rs::idle_command_receives_new_message_and_dispatches_event",
+]
