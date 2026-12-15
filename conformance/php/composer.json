@@ -1,0 +1,13 @@
+{
+    "name": "bowerbird-si/laravel-rust-imap-conformance",
+    "description": "The PHP oracle for laravel-rust-imap's conformance fixtures.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "webklex/laravel-imap": "6.2.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

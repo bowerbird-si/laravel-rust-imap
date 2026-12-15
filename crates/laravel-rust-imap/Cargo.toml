@@ -1,0 +1,20 @@
+[package]
+name = "laravel-rust-imap"
+description = "Rust port of webklex/laravel-imap: RFC 3501 IMAP4rev1 mailbox client, search builder, MIME attachments, and IDLE support. Community package, not affiliated with Laravel."
+documentation = "https://docs.rs/laravel-rust-imap"
+readme = "README.md"
+keywords = ["laravel", "imap", "laravel-imap", "webklex"]
+categories = ["email", "network-programming", "web-programming"]
+include = ["src/**", "examples/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
