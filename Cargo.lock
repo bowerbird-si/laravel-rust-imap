@@ -1781,6 +1781,7 @@ version = "0.1.0"
 dependencies = [
  "laravel-rust",
  "laravel-rust-imap-core",
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",

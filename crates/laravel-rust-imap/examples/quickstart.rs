@@ -13,17 +13,15 @@ fn main() -> Result<(), ImapError> {
     // Build an injection-safe IMAP SEARCH query.
     let query = WhereQuery::from_config(&Config::new())
         .where_unseen()
-        .where_from("alice@example.test")
+        .where_from("example.test")
         .where_since("2026-12-01");
     println!("IMAP query: {}", query.compile_preview()?);
 
     // Parse an RFC 5322 / MIME message with bounded decoding.
-    let raw = "From: Alice Example <alice@example.test>\r\n\
-               To: Bob Example <bob@example.test>\r\n\
-               Subject: =?UTF-8?Q?Quarterly_Report_Caf=C3=A9?=\r\n\
+    let raw = "Subject: =?UTF-8?Q?Quarterly_Report_Caf=C3=A9?=\r\n\
                Date: Tue, 15 Dec 2026 10:00:00 +0000\r\n\
                Content-Type: text/plain; charset=UTF-8\r\n\r\n\
-               Hello Bob, the report is ready.\r\n";
+               Hello, the report is ready.\r\n";
     let message = Message::from_str(raw, &Config::new(), &ProtocolLimits::default())?;
     println!("Subject: {}", message.subject());
     println!("Body: {}", message.text_body());

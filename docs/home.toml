@@ -1,0 +1,93 @@
+tagline = "Rust port of webklex/laravel-imap: async RFC 3501 IMAP4rev1 client, search builder, MIME attachments, and IDLE support."
+lead = "Connects over verified TLS 1.2/1.3 or fail-closed STARTTLS, queries mailboxes with an injection-safe search builder, parses bounded BODYSTRUCTURE and MIME attachments, monitors folders with RFC 2177 IDLE, and integrates with Laravel for Rust via ImapServiceProvider and typed events. Verified against 123 PHP 8.5 fixtures."
+install = "cargo add --git https://github.com/bowerbird-si/laravel-rust-imap laravel-rust-imap"
+
+[[feature]]
+title = "Verified TLS and STARTTLS"
+text = "Uses rustls for TLS 1.3 and TLS 1.2 with WebPKI certificate verification on by default, fail-closed STARTTLS, and a plaintext authentication guard."
+
+[[feature]]
+title = "Injection-safe query builder"
+text = "Builds RFC 3501 SEARCH commands with structured criteria, atom and header validation, automatic quoting or synchronizing literals, pagination, and chunking."
+
+[[feature]]
+title = "Bounded BODYSTRUCTURE and MIME"
+text = "Parses nested BODYSTRUCTURE trees and RFC 5322/MIME messages via laravel-rust-mail-mime-core with strict line, literal, depth, part, and byte limits."
+
+[[feature]]
+title = "Safe attachments and streaming"
+text = "Sanitises attachment filenames against path traversal, refuses symlink overwrites, and streams body sections directly to writers under byte caps."
+
+[[feature]]
+title = "RFC 2177 IDLE and Laravel events"
+text = "Monitors folders with finite IDLE and DONE timeouts, dispatching all ten typed Laravel IMAP events through ImapEventBus and ImapIdleCommand."
+
+[[feature]]
+title = "Framework-free core and PHP parity"
+text = "Use laravel-rust-imap-core without Laravel, backed by 123 PHP 8.5 conformance fixtures and four libFuzzer targets."
+
+[[example]]
+title = "Build an injection-safe search query"
+text = "Combine flag, header, and date criteria with peeking and pagination."
+lang = "rust"
+code = """
+use laravel_rust_imap::{Config, ImapError, WhereQuery};
+
+fn build_inbox_query() -> Result<String, ImapError> {
+    let query = WhereQuery::from_config(&Config::new())
+        .where_unseen()
+        .where_from("example.test")
+        .where_since("2026-12-01")
+        .leave_unread()
+        .fetch_order_desc()
+        .limit(25, 1);
+    query.compile_preview()
+}
+"""
+
+[[example]]
+title = "Register ImapServiceProvider and resolve accounts"
+text = "Configure multiple IMAP accounts in Laravel for Rust and resolve clients through the Imap facade."
+lang = "rust"
+code = """
+use laravel::Application;
+use laravel_rust_imap::{AccountConfig, Encryption, Imap, ImapConfig, ImapServiceProvider};
+
+async fn resolve_billing() -> laravel::Result<()> {
+    let app = Application::configure()
+        .with_providers(|providers| {
+            providers.add(ImapServiceProvider::new());
+        })
+        .with_config(|config, _env| {
+            let imap = config.section_mut::<ImapConfig>();
+            imap.host = "imap.example.test".to_owned();
+            imap.add_account(
+                "billing",
+                AccountConfig::new("billing.example.test", 143)
+                    .with_encryption(Encryption::StartTls)
+                    .with_credentials("billing-user", "app-password"),
+            );
+        })
+        .create();
+    app.boot().await?;
+    let _client = Imap::account(&app, Some("billing")).await?;
+    Ok(())
+}
+"""
+
+[[example]]
+title = "Parse MIME messages and save attachments safely"
+text = "Decode RFC 2047 headers, inspect attachments, and write them inside a directory without traversal."
+lang = "rust"
+code = """
+use std::path::Path;
+use laravel_rust_imap::{Config, ImapError, Message, ProtocolLimits};
+
+fn archive_attachments(raw: &str, dir: &Path) -> Result<usize, ImapError> {
+    let message = Message::from_str(raw, &Config::new(), &ProtocolLimits::default())?;
+    for attachment in &message.attachments {
+        attachment.save_to_dir(dir, None)?;
+    }
+    Ok(message.attachments.len())
+}
+"""

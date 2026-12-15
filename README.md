@@ -1,7 +1,7 @@
 # laravel-rust-imap
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-imap/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-imap/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/laravel-rust-imap/blob/main/docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20123%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-imap/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-imap/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/imap/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20123%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Rust port of [`webklex/laravel-imap`](https://github.com/Webklex/laravel-imap) and [`webklex/php-imap`](https://github.com/Webklex/php-imap): RFC 3501 IMAP4rev1 mailbox client, search builder, MIME attachments, and IDLE support.
@@ -19,10 +19,33 @@ laravel-rust-imap = { git = "https://github.com/bowerbird-si/laravel-rust-imap" 
 ```
 
 ```rust
-//! Quick start: the README shows this program, and CI builds and runs it.
+use laravel::Application;
+use laravel_rust_imap::{
+    Config, ImapError, ImapServiceProvider, Message, ProtocolLimits, WhereQuery,
+};
 
-fn main() {
-    println!("laravel-rust-imap {}", laravel_rust_imap::version());
+fn main() -> Result<(), ImapError> {
+    // Register the service provider on a Laravel for Rust application.
+    let _builder = Application::configure().with_providers(|providers| {
+        providers.add(ImapServiceProvider::new());
+    });
+
+    // Build an injection-safe IMAP SEARCH query.
+    let query = WhereQuery::from_config(&Config::new())
+        .where_unseen()
+        .where_from("example.test")
+        .where_since("2026-12-01");
+    println!("IMAP query: {}", query.compile_preview()?);
+
+    // Parse an RFC 5322 / MIME message with bounded decoding.
+    let raw = "Subject: =?UTF-8?Q?Quarterly_Report_Caf=C3=A9?=\r\n\
+               Date: Tue, 15 Dec 2026 10:00:00 +0000\r\n\
+               Content-Type: text/plain; charset=UTF-8\r\n\r\n\
+               Hello, the report is ready.\r\n";
+    let message = Message::from_str(raw, &Config::new(), &ProtocolLimits::default())?;
+    println!("Subject: {}", message.subject());
+    println!("Body: {}", message.text_body());
+    Ok(())
 }
 ```
 
@@ -45,7 +68,17 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
 
 ## Differences from PHP
 
-None yet. Every deliberate difference is listed here, with its reason.
+Every deliberate difference from `webklex/laravel-imap` and `webklex/php-imap` 6.2.0 is listed here and recorded as `diverged` in [`parity.toml`](parity.toml):
+
+- **Pure RFC 3501 IMAP4rev1 only (`protocol.legacy_ext_imap`):** PHP's `LegacyProtocol` wraps `ext-imap` for `pop3`, `nntp`, and `legacy-imap`. `laravel-rust-imap` supports RFC 3501 IMAP4rev1 only and returns `ImapError::UnsupportedProtocol` for other protocols.
+- **Plaintext authentication refused by default (`security.plaintext_auth_guard`):** `LOGIN` and `AUTHENTICATE XOAUTH2` over unencrypted connections (`Encryption::None`) return `ImapError::PlaintextAuthRefused` unless `allow_unsafe_plaintext_auth` is explicitly enabled.
+- **TLS 1.3 and TLS 1.2 with explicit unsafe verification opt-out (`security.tls_verification_and_version`):** Negotiates TLS 1.3 and TLS 1.2 via `rustls` with WebPKI certificate verification on by default; disabling verification requires `TlsVerification::UnsafeSkipVerification`.
+- **Injection-safe search encoding (`security.query_escaping`):** All `WhereQuery` strings are quoted or literal-encoded, header names and atoms are validated, UID sets are unquoted RFC 3501 sequence sets, and CR/LF/NUL injection is rejected.
+- **Valid `where_language` and zero-argument `where_flagged` (`query.where_language_and_flagged`):** `where_language` emits `HEADER Content-Language "<lang>"` and `where_flagged` emits zero-argument `FLAGGED`.
+- **Non-mutating `peek_message_body` (`message.peek_uses_body_peek`):** Fetches via `BODY.PEEK[TEXT]` so `\Seen` is never modified on the server.
+- **Deduplicated spoofing detection (`header.spoofing_detection`):** Normalizes and deduplicates sender addresses across `From`, `Reply-To`, `Return-Path`, `Sender`, and `Envelope-From` before flagging spoofing.
+
+See [Migrating from PHP](docs/migrating-from-php.md) for side-by-side examples.
 
 ## Installation and configuration
 
@@ -61,7 +94,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-rust-imap/blob/main/docs
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-31 tests · 123 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
+33 tests · 123 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
