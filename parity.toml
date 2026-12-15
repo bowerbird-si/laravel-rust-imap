@@ -42,20 +42,33 @@ verified = 2026-12-15
 [[ability]]
 id = "config.defaults"
 upstream = "config/imap.php default keys and values (date_format, default, security, accounts.default, options.*, decoding.*, flags, events, masks)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_config_defaults",
+  "conformance/cases/config-defaults.json#cfg-account-default",
+]
 
 [[ability]]
 id = "config.merge_and_access"
 upstream = "Config::make(), dot-notation get/set/has/all/clear, default account inheritance, sequential array replacement, getClientConfig()"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_config_defaults",
+  "conformance/cases/config-defaults.json#cfg-merge-inherit-default",
+  "conformance/cases/config-defaults.json#cfg-merge-disable-default-inherit",
+]
 
 [[ability]]
 id = "manager.accounts"
 upstream = "ClientManager::account(), ClientManager::make(), setDefaultAccount(), cached account clients"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_config_defaults",
+  "conformance/cases/config-defaults.json#cfg-manager-make-and-account",
+]
 
 # ---------------------------------------------------------------------------
 # Connection, TLS, Authentication & Lifecycle
@@ -64,68 +77,115 @@ core = true
 [[ability]]
 id = "client.connect_tls"
 upstream = "Client::connect() over implicit TLS (ssl/tls) and STARTTLS with certificate verification enabled by default"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/security.rs::implicit_tls_verifies_cert_and_rejects_untrusted_by_default",
+  "crates/laravel-rust-imap-core/tests/security.rs::starttls_upgrades_and_fails_closed_on_downgrade_or_injection",
+]
 
 [[ability]]
 id = "client.login"
 upstream = "ImapProtocol::login() (RFC 3501 LOGIN)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-login-and-capabilities",
+  "conformance/cases/imap-sessions.json#session-login-invalid-credentials",
+]
 
 [[ability]]
 id = "client.xoauth2"
 upstream = "ImapProtocol::authenticate() (AUTHENTICATE XOAUTH2 with continuation challenge handling)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-xoauth2-success",
+  "conformance/cases/imap-sessions.json#session-xoauth2-failure",
+]
 
 [[ability]]
 id = "client.lifecycle"
 upstream = "Client::disconnect() (LOGOUT), reconnect(), isConnected(), checkConnection(), clone(), timeout, ImapProtocol::noop()"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-login-and-capabilities",
+]
 
 [[ability]]
 id = "client.capabilities"
 upstream = "ImapProtocol::getCapabilities() (RFC 3501 CAPABILITY)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-login-and-capabilities",
+]
 
 [[ability]]
 id = "client.id_and_quota"
 upstream = "Client::Id() (RFC 2971 ID), Client::getQuota() (GETQUOTA), Client::getQuotaRoot() (GETQUOTAROOT)"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-id-and-quota",
+]
 
 [[ability]]
 id = "client.expunge"
 upstream = "Client::expunge() (RFC 3501 EXPUNGE)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-delete-restore-expunge",
+]
 
 [[ability]]
 id = "client.proxy"
 upstream = "Account proxy configuration (socket, request_fulluri, username, password)"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_config_defaults",
+  "crates/laravel-rust-imap-core/tests/security.rs::credentials_redacted_in_debug_and_unsupported_protocols_rejected",
+]
 
 [[ability]]
 id = "protocol.legacy_ext_imap"
 upstream = "LegacyProtocol via PHP ext-imap (legacy-imap, pop3, nntp)"
-status = "planned"
+status = "diverged"
 core = false
+reason = "Implements pure RFC 3501 IMAP4rev1 without PHP ext-imap; legacy-imap, pop3, and nntp return ImapError::UnsupportedProtocol."
+tests = [
+  "crates/laravel-rust-imap-core/tests/security.rs::credentials_redacted_in_debug_and_unsupported_protocols_rejected",
+]
 
 [[ability]]
 id = "security.plaintext_auth_guard"
 upstream = "Client/ImapProtocol plaintext LOGIN/XOAUTH2 over unencrypted TCP"
-status = "planned"
+status = "diverged"
 core = true
+reason = "Refuses plaintext LOGIN and AUTHENTICATE XOAUTH2 over unencrypted connections by default; requires explicit allow_unsafe_plaintext_auth opt-in."
+tests = [
+  "crates/laravel-rust-imap-core/tests/security.rs::plaintext_login_and_xoauth2_refused_without_explicit_opt_in",
+]
 
 [[ability]]
 id = "security.tls_verification_and_version"
 upstream = "Protocol TLS version negotiation and validate_cert certificate verification opt-out"
-status = "planned"
+status = "diverged"
 core = true
+reason = "Negotiates TLS 1.3 and TLS 1.2 via rustls with certificate verification on by default; disabling verification requires the explicitly unsafe TlsVerification::UnsafeSkipVerification API."
+tests = [
+  "crates/laravel-rust-imap-core/tests/security.rs::implicit_tls_verifies_cert_and_rejects_untrusted_by_default",
+  "crates/laravel-rust-imap-core/tests/security.rs::starttls_upgrades_and_fails_closed_on_downgrade_or_injection",
+]
 
 # ---------------------------------------------------------------------------
 # Encoding & Wire Safety
@@ -134,20 +194,36 @@ core = true
 [[ability]]
 id = "encoding.utf7_imap"
 upstream = "Modified UTF-7 (RFC 3501 UTF7-IMAP) folder name encoding and decoding"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_utf7_and_charset_aliases",
+  "conformance/cases/utf7-encoding.json#utf7-german-entwuerfe",
+  "conformance/cases/utf7-encoding.json#utf7-japanese-inbox",
+]
 
 [[ability]]
 id = "encoding.charset_aliases"
 upstream = "EncodingAliases::get() charset alias resolution and charset conversion to UTF-8"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_utf7_and_charset_aliases",
+  "conformance/cases/utf7-encoding.json#alias-latin1",
+  "conformance/cases/utf7-encoding.json#alias-cp1252",
+]
 
 [[ability]]
 id = "protocol.wire_quoting_and_limits"
 upstream = "RFC 3501 quoted strings, synchronizing literals, atom validation, internal tags, and line/literal/response/depth limits"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/src/wire.rs::rejects_crlf_and_nul_injection",
+  "crates/laravel-rust-imap-core/src/wire.rs::encodes_quoted_and_literal_safely",
+  "crates/laravel-rust-imap-core/src/wire.rs::enforces_paren_depth_and_literal_caps",
+  "crates/laravel-rust-imap-core/tests/security.rs::enforces_streaming_line_and_literal_caps_and_idle_timeout",
+]
 
 # ---------------------------------------------------------------------------
 # Folders
@@ -156,50 +232,83 @@ core = true
 [[ability]]
 id = "folder.list"
 upstream = "Client::getFolders() (hierarchical and flat LIST), getFolder(), getFolderByName(), getFolderByPath(), folder attributes and delimiter"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-folders-hierarchical-and-flat",
+]
 
 [[ability]]
 id = "folder.list_with_status"
 upstream = "Client::getFoldersWithStatus() and Folder::loadStatus()"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-folders-with-status",
+]
 
 [[ability]]
 id = "folder.select_examine_status"
 upstream = "Client::openFolder(), checkFolder(), Folder::select(), Folder::examine(), Folder::status()"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-select-examine-status",
+]
 
 [[ability]]
 id = "folder.crud"
 upstream = "Client::createFolder(), deleteFolder(), Folder::rename()/move(), Folder::delete()"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-folder-crud-and-subscribe",
+]
 
 [[ability]]
 id = "folder.subscribe"
 upstream = "Folder::subscribe() and Folder::unsubscribe()"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-folder-crud-and-subscribe",
+]
 
 [[ability]]
 id = "folder.append"
 upstream = "Folder::appendMessage() (RFC 3501 APPEND with flags and internal date)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-append-copy-move",
+]
 
 [[ability]]
 id = "folder.overview"
 upstream = "Folder::overview() (sequence range UID map and RFC822.HEADER attributes)"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-overview",
+]
 
 [[ability]]
 id = "folder.idle"
 upstream = "Folder::idle(), ImapProtocol::idle(), ImapProtocol::done() (RFC 2177 IDLE with timeout and new-message callback)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "crates/laravel-rust-imap-core/tests/security.rs::enforces_streaming_line_and_literal_caps_and_idle_timeout",
+  "conformance/cases/imap-sessions.json#session-idle-new-message",
+]
 
 # ---------------------------------------------------------------------------
 # Search Query Builder (Query & WhereQuery)
@@ -208,56 +317,102 @@ core = true
 [[ability]]
 id = "query.flag_criteria"
 upstream = "WhereQuery flag criteria (whereAll, whereSeen, whereUnseen, whereAnswered, whereUnanswered, whereDeleted, whereUndeleted, whereRecent, whereOld, whereNew, whereUnflagged, whereFlagged)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_query_builder",
+  "conformance/cases/query-builder.json#query-all",
+  "conformance/cases/query-builder.json#query-unseen",
+]
 
 [[ability]]
 id = "query.string_criteria"
 upstream = "WhereQuery string criteria (whereFrom, whereTo, whereCc, whereBcc, whereSubject, whereText, whereBody, whereKeyword, whereUnkeyword)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_query_builder",
+  "conformance/cases/query-builder.json#query-from",
+  "conformance/cases/query-builder.json#query-subject",
+]
 
 [[ability]]
 id = "query.date_criteria"
 upstream = "WhereQuery date criteria (whereSince, whereBefore, whereOn, date_format, unescaped_search_dates, date validation)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_query_builder",
+  "conformance/cases/query-builder.json#query-since-default",
+  "conformance/cases/query-builder.json#query-since-unescaped",
+  "conformance/cases/query-builder.json#query-invalid-date",
+]
 
 [[ability]]
 id = "query.uid_criteria"
 upstream = "WhereQuery UID criteria (whereUid, whereUidIn) and Query UID range helpers (getByUidGreater*, getByUidLower*, filter)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_query_builder",
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/query-builder.json#query-uid-in",
+]
 
 [[ability]]
 id = "query.header_and_custom"
 upstream = "WhereQuery header and custom criteria (whereHeader, whereMessageId, whereInReplyTo, whereNoXSpam, whereIsXSpam, whereCustom)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_query_builder",
+  "conformance/cases/query-builder.json#query-header",
+  "conformance/cases/query-builder.json#query-custom",
+]
 
 [[ability]]
 id = "query.combinators"
 upstream = "WhereQuery combinators (orWhere, andWhere, whereNot, when, unless, magic negation and short aliases)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_query_builder",
+  "conformance/cases/query-builder.json#query-or-where",
+  "conformance/cases/query-builder.json#query-not-from",
+]
 
 [[ability]]
 id = "query.execution_and_pagination"
 upstream = "Query execution (search, count, get, chunked, paginate, limit, page, fetch order/body/flags, leaveUnread, markAsRead, sequence, softFail, errors, getMessageByUid/Msgn)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-search-and-fetch-messages",
+  "conformance/cases/imap-sessions.json#session-fetch-order-and-pagination",
+]
 
 [[ability]]
 id = "security.query_escaping"
 upstream = "WhereQuery and ImapProtocol::search() quoting/literal-encoding and header-name validation"
-status = "planned"
+status = "diverged"
 core = true
+reason = "Validates atoms and header names and quotes or literal-encodes every search value (rejecting CR/LF/NUL) instead of raw string interpolation."
+tests = [
+  "crates/laravel-rust-imap-core/src/query.rs::builds_safe_search_and_prevents_injection",
+  "crates/laravel-rust-imap-core/src/query.rs::rejects_invalid_header_name_injection",
+  "crates/laravel-rust-imap-core/tests/security.rs::query_language_flagged_and_bodystructure_and_injection_guards",
+]
 
 [[ability]]
 id = "query.where_language_and_flagged"
 upstream = "WhereQuery::whereLanguage() and zero-argument whereFlagged()"
-status = "planned"
+status = "diverged"
 core = false
+reason = "Emits valid RFC 3501 HEADER Content-Language and zero-argument FLAGGED criteria instead of PHP's broken whereLanguage and extra-argument whereFlagged."
+tests = [
+  "crates/laravel-rust-imap-core/tests/security.rs::query_language_flagged_and_bodystructure_and_injection_guards",
+]
 
 # ---------------------------------------------------------------------------
 # Messages, Headers, MIME, BODYSTRUCTURE, Flags & Attachments
@@ -266,62 +421,112 @@ core = false
 [[ability]]
 id = "message.parse_raw"
 upstream = "Message::fromString(), Message::fromFile(), Message::make(), parseRawHeader/Body/Flags(), Message::save()"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_messages_and_mime",
+  "conformance/cases/messages-mime.json#msg-plain-utf8",
+]
 
 [[ability]]
 id = "message.headers_and_addresses"
 upstream = "Header attributes, RFC 2047 decoding, RFC 2231 continuations, date/priority parsing, Address, Attribute"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_messages_and_mime",
+  "conformance/cases/messages-mime.json#msg-qp-iso8859-1",
+  "conformance/cases/messages-mime.json#msg-rfc2231-filename",
+  "conformance/cases/messages-mime.json#attribute-ops",
+  "conformance/cases/messages-mime.json#address-format",
+]
 
 [[ability]]
 id = "message.bodies"
 upstream = "Message::hasTextBody(), getTextBody(), hasHTMLBody(), getHTMLBody(), getBodies(), getRawBody(), transfer and charset decoding"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_messages_and_mime",
+  "conformance/cases/messages-mime.json#msg-multipart-alternative",
+  "conformance/cases/messages-mime.json#msg-base64-utf8",
+]
 
 [[ability]]
 id = "message.bodystructure"
 upstream = "Bounded RFC 3501 BODYSTRUCTURE / BODY parser with depth and part count limits"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/src/bodystructure.rs::parses_nested_multipart_bodystructure",
+  "crates/laravel-rust-imap-core/src/bodystructure.rs::rejects_excessive_bodystructure_depth",
+  "crates/laravel-rust-imap-core/src/bodystructure.rs::rejects_excessive_bodystructure_part_count",
+]
 
 [[ability]]
 id = "message.attachments"
 upstream = "Message::getAttachments(), hasAttachments(), Part::isAttachment(), Attachment metadata/hash/extension, bounded streaming save and safe filename sanitization"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_messages_and_mime",
+  "crates/laravel-rust-imap-core/tests/security.rs::attachment_save_prevents_traversal_and_symlink_overwrite_and_bounds_streaming",
+  "conformance/cases/messages-mime.json#msg-multipart-mixed-attachments",
+  "conformance/cases/messages-mime.json#sanitize-unix-traversal",
+]
 
 [[ability]]
 id = "message.masks"
 upstream = "MessageMask (getHTMLBodyWithEmbeddedBase64Images, getCustomHTMLBody) and AttachmentMask (getContentBase64Encoded, getImageSrc)"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_messages_and_mime",
+  "conformance/cases/messages-mime.json#msg-multipart-mixed-attachments",
+]
 
 [[ability]]
 id = "message.flags"
 upstream = "Message::setFlag()/addFlag(), unsetFlag()/removeFlag(), getFlags(), hasFlag(), FlagCollection"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "conformance/cases/imap-sessions.json#session-flags-set-unset",
+]
 
 [[ability]]
 id = "message.copy_move_delete_restore"
 upstream = "Message::copy(), move(), delete() (force_move and expunge), restore(), is(), thread()"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
+  "crates/laravel-rust-imap-core/tests/security.rs::peek_uses_body_peek_and_move_falls_back_when_move_unsupported",
+  "conformance/cases/imap-sessions.json#session-append-copy-move",
+  "conformance/cases/imap-sessions.json#session-delete-restore-expunge",
+  "conformance/cases/imap-sessions.json#session-message-thread",
+]
 
 [[ability]]
 id = "message.peek_uses_body_peek"
 upstream = "Message::peek() fetching body without mutating \\Seen flag"
-status = "planned"
+status = "diverged"
 core = true
+reason = "Uses RFC 3501 BODY.PEEK[TEXT] so \\Seen is never mutated, instead of fetching RFC822.TEXT and unsetting \\Seen afterward."
+tests = [
+  "crates/laravel-rust-imap-core/tests/security.rs::peek_uses_body_peek_and_move_falls_back_when_move_unsupported",
+]
 
 [[ability]]
 id = "header.spoofing_detection"
 upstream = "Header::detectSpoofing() (security.detect_spoofing and detect_spoofing_exception)"
-status = "planned"
+status = "diverged"
 core = false
+reason = "Deduplicates normalized sender addresses across From/Reply-To/Return-Path/Sender/Envelope-From so matching addresses do not trigger false positives."
+tests = [
+  "crates/laravel-rust-imap-core/src/message.rs::spoofing_dedup_does_not_false_positive_on_matching_addresses",
+]
 
 # ---------------------------------------------------------------------------
 # Laravel Integration (webklex/laravel-imap)

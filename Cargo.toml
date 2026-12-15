@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,8 +13,22 @@ homepage = "https://oss.bowerbird.si/imap/"
 authors = ["Bowerbird SI"]
 
 [workspace.dependencies]
-# The framework, when a crate needs it (add `laravel-rust.workspace = true` to that crate):
+base64 = "0.22"
+encoding_rs = "0.8"
 # laravel-rust = { version = "0.3", default-features = false }
+laravel-rust-mail-mime-core = "0.1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = { version = "1", features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+# 1.0.157 is the first version without RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+serde_json = "1.0.157"
+thiserror = "2"
+time = { version = "0.3.55", features = ["formatting", "parsing", "macros"] }
+tokio = { version = "1", default-features = false }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tracing = "0.1"
+webpki-roots = "1"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "deny"

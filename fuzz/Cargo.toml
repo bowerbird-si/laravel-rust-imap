@@ -1,0 +1,40 @@
+[package]
+name = "laravel-rust-imap-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+laravel-rust-imap-core = { path = "../crates/laravel-rust-imap-core" }
+
+[[bin]]
+name = "parse_response"
+path = "fuzz_targets/parse_response.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_bodystructure"
+path = "fuzz_targets/parse_bodystructure.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decode_utf7"
+path = "fuzz_targets/decode_utf7.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_message"
+path = "fuzz_targets/parse_message.rs"
+test = false
+doc = false
+bench = false

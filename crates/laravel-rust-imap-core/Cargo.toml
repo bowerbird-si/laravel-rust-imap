@@ -1,0 +1,38 @@
+[package]
+name = "laravel-rust-imap-core"
+description = "Rust port of webklex/laravel-imap: framework-free RFC 3501 IMAP4rev1 client, search builder, MIME attachments, and IDLE support. Community package, not affiliated with Laravel."
+documentation = "https://docs.rs/laravel-rust-imap-core"
+readme = "README.md"
+keywords = ["laravel", "imap", "laravel-imap", "webklex", "email"]
+categories = ["email", "network-programming"]
+include = ["src/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+base64.workspace = true
+encoding_rs.workspace = true
+laravel-rust-mail-mime-core.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "net", "sync", "time"] }
+tokio-rustls.workspace = true
+tracing.workspace = true
+webpki-roots.workspace = true
+
+[dev-dependencies]
+rcgen = "0.13"
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true
