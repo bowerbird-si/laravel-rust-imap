@@ -411,6 +411,31 @@ pub(crate) async fn read_command_frame<R: AsyncBufRead + Unpin, W: tokio::io::As
                 if cr && byte != b'\n' {
                     return Err(ImapError::BadResponse("invalid SEARCH ending".into()));
                 }
+                if byte == b'(' && id == 0 {
+                    let mut suffix = Vec::new();
+                    loop {
+                        let b = reader.read_u8().await?;
+                        consume_budget(remaining_response_bytes, 1, limits.max_response_bytes)?;
+                        if b == b'\n' {
+                            break;
+                        }
+                        if suffix.len() >= 32 {
+                            return Err(ImapError::BadResponse("invalid MODSEQ".into()));
+                        }
+                        suffix.push(b);
+                    }
+                    let value = String::from_utf8_lossy(&suffix).to_ascii_uppercase();
+                    if value
+                        .trim_end()
+                        .strip_prefix("MODSEQ ")
+                        .and_then(|v| v.strip_suffix(')'))
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .is_none()
+                    {
+                        return Err(ImapError::BadResponse("invalid MODSEQ".into()));
+                    }
+                    break;
+                }
                 match byte {
                     b'0'..=b'9' => {
                         id = id

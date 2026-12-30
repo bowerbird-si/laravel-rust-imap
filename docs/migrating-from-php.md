@@ -110,7 +110,7 @@ Every `diverged` row in [`parity.toml`](../parity.toml) is intentional:
 Each account lookup returns a separate client. An unknown name returns an error.
 Proxy settings return a configuration error because the transport connects directly.
 Use `IMAP_UNSAFE_DISABLE_TLS_VERIFICATION` for the explicit certificate check
-opt-out. The adapter ignores `IMAP_VALIDATE_CERT`.
+opt-out. Startup rejects `IMAP_VALIDATE_CERT=false` without that explicit opt-out.
 In JSON, use `unsafe_disable_tls_verification` for the same option.
 Discard streamed output if the download returns an error.
 After EXAMINE or a failed SELECT, select the folder again. Folder queries do
@@ -130,3 +130,24 @@ Explicit EXPUNGE removes **all** messages marked for deletion in the mailbox.
   candidates. Query individual headers to continue a larger conversation.
 - Attachment names lose leading dots, trailing dots and spaces, and directional
   controls. Reserved device names receive a prefix. Use a directory you control.
+
+## Working with fetched messages
+
+Use decoded UTF-8 folder names with the client. The protocol works with modified
+UTF-7. Pass a folder's `full_name` to client operations.
+
+A fetched message belongs to its folder and UIDVALIDITY generation. After a
+reconnect, fetch it again if the server omitted UIDVALIDITY. Message actions
+use the fetched UID. A different generation returns `ImapError::MailboxChanged`.
+
+`delete_message` returns `Removal::Flagged` or `Removal::Removed`.
+`move_message` returns that result alongside the optional destination message.
+`append_message` returns an optional (UIDVALIDITY, UID) pair from APPENDUID.
+A move to trash requires a destination. The fallback copies before marking the
+source. When COPYUID is unavailable, the client only returns a UIDNEXT candidate
+with a matching, nonempty Message-ID. An absent destination result alone is no
+reason to repeat the write.
+
+IDLE delivers each new message in a count increase once. Announced messages
+can finish processing after the listening deadline. SEARCH returns the IDs
+and skips the optional MODSEQ suffix.

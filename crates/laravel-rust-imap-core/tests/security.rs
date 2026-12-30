@@ -495,9 +495,7 @@ async fn peek_uses_body_peek_and_move_falls_back_when_move_unsupported() {
     assert_eq!(sink, b"Body text untouched");
 
     // 3. move_message falls back to COPY + STORE +FLAGS.SILENT (\Deleted).
-    let raw = "From: a@example.org\r\nSubject: Hi\r\nDate: Tue, 15 Dec 2026 10:00:00 +0000\r\n\r\nHi";
-    let mut msg = Message::from_str(raw, &Config::new(), &ProtocolLimits::default()).expect("msg");
-    msg.uid = 1;
+    let msg = client.fetch_message_by_uid("INBOX", 1).await.unwrap();
     client
         .move_message("INBOX", &msg, "INBOX/Archive", false)
         .await

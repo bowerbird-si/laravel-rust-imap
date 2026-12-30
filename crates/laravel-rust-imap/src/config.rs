@@ -34,6 +34,10 @@ fn parse_bool_env(env: &Env, name: &str) -> Option<bool> {
     }
 }
 
+fn read_legacy_cert(env: &Env) -> Option<bool> {
+    parse_bool_env(env, "IMAP_VALIDATE_CERT")
+}
+
 fn read_unsafe_disable_tls_verification(env: &Env) -> Option<bool> {
     parse_bool_env(env, "IMAP_UNSAFE_DISABLE_TLS_VERIFICATION")
 }
@@ -97,6 +101,9 @@ pub struct ImapConfig {
     /// Default account encryption mode (`IMAP_ENCRYPTION`, default `"ssl"`).
     #[env("IMAP_ENCRYPTION", default = "ssl".to_owned())]
     pub encryption: String,
+    /// Legacy verification setting, retained for configuration diagnostics.
+    #[env(with = read_legacy_cert, default = true)]
+    pub validate_cert: bool,
 
     /// Disable TLS certificate verification (`IMAP_UNSAFE_DISABLE_TLS_VERIFICATION`, default `false`).
     ///
@@ -166,6 +173,11 @@ impl ImapConfig {
     /// Converts this Laravel configuration section into a core [`Config`] and validates all
     /// configured accounts.
     pub fn to_core_config(&self) -> Result<Config, ConfigError> {
+        if !self.validate_cert && !self.unsafe_disable_tls_verification {
+            return Err(ConfigError::new(
+                "IMAP_VALIDATE_CERT=false is not accepted silently; set IMAP_UNSAFE_DISABLE_TLS_VERIFICATION=true to disable TLS certificate verification explicitly",
+            ));
+        }
         let encryption = Encryption::parse(&self.encryption).map_err(|e| ConfigError::new(e.to_string()))?;
         let authentication = Authentication::parse(self.authentication.as_deref())
             .map_err(|e| ConfigError::new(e.to_string()))?;

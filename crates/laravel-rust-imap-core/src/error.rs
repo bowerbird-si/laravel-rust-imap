@@ -22,6 +22,9 @@ pub enum ResponseStatus {
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum ImapError {
+    /// The fetched message no longer belongs to the selected mailbox generation.
+    #[error("mailbox changed")]
+    MailboxChanged,
     /// Configuration key or account setting is invalid.
     #[error("invalid IMAP configuration: {0}")]
     InvalidConfig(String),

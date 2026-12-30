@@ -305,11 +305,17 @@ impl Header {
                 .as_deref()
                 .unwrap_or(""),
         );
-        let in_reply_to = strip_angle_brackets(
-            mime.header_value(HeaderConsts::IN_REPLY_TO)
-                .as_deref()
-                .unwrap_or(""),
-        );
+        let in_reply_to = mime
+            .all_headers_by_name(HeaderConsts::IN_REPLY_TO)
+            .into_iter()
+            .flat_map(|h| {
+                h.raw_value()
+                    .split_whitespace()
+                    .map(strip_angle_brackets)
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
         let references = mime
             .all_headers_by_name(HeaderConsts::REFERENCES)
             .into_iter()
@@ -593,6 +599,7 @@ pub struct Message {
     pub size: usize,
     /// Folder path this message was fetched from, if any.
     pub folder_path: Option<String>,
+    pub(crate) origin: Option<(String, u32, u32, u64)>,
     /// Parsed RFC 5322 headers.
     pub header: Header,
     /// Normalized message flags (without leading `\`, e.g., `"Seen"`, `"Flagged"`).
@@ -796,6 +803,7 @@ impl Message {
             msgn,
             size,
             folder_path: None,
+            origin: None,
             header,
             flags,
             text_body: text_parts.join("\n"),

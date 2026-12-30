@@ -307,7 +307,8 @@ tests = [
 [[ability]]
 id = "folder.idle"
 upstream = "Folder::idle(), ImapProtocol::idle(), ImapProtocol::done() (RFC 2177 IDLE with timeout and new-message callback)"
-status = "covered"
+status = "diverged"
+reason = "One EXISTS count can announce multiple messages. Each new arrival is delivered once, including pending arrivals at the listening deadline."
 core = true
 tests = [
   "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
@@ -507,7 +508,7 @@ tests = [
 id = "message.copy_move_delete_restore"
 upstream = "Message::copy(), move(), delete() (force_move and expunge), restore(), is(), thread()"
 status = "diverged"
-reason = "Single-message operations use UID EXPUNGE with UIDPLUS when cleanup is requested. Without it, flagged messages remain until explicit mailbox cleanup."
+reason = "Fetched messages retain their mailbox generation. A transfer uses the assigned UID or checks Message-ID before returning the destination. Single-message operations use UID EXPUNGE with UIDPLUS when cleanup is requested. Without it, flagged messages remain until explicit mailbox cleanup."
 core = true
 tests = [
   "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",

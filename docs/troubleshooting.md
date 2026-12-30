@@ -47,3 +47,10 @@ IMAP servers store non-ASCII mailbox names in RFC 3501 modified UTF-7 (`INBOX/En
 
 **Does `fetch_messages` mark messages as read?**
 No. `WhereQuery` defaults to `FetchMode::Peek` (`leave_unread()`), which issues `BODY.PEEK` commands. Call `.mark_as_read()` on the query if you want the server to set `\Seen`.
+
+## Legacy certificate settings at startup
+
+Remove `IMAP_VALIDATE_CERT=false` or the JSON account key `validate_cert=false`
+to use certificate verification. For an isolated test environment, the explicit
+opt-out is `IMAP_UNSAFE_DISABLE_TLS_VERIFICATION=true` or the JSON account key
+`unsafe_disable_tls_verification=true`.

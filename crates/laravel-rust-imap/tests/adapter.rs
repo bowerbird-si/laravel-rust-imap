@@ -70,7 +70,6 @@ async fn config_env_vars_populate_imap_config_and_map_to_core() {
         .with_env("IMAP_PORT", "143")
         .with_env("IMAP_PROTOCOL", "imap4rev1")
         .with_env("IMAP_ENCRYPTION", "starttls")
-        .with_env("IMAP_VALIDATE_CERT", "false")
         .with_env("IMAP_USERNAME", "inbox@example.org")
         .with_env("IMAP_PASSWORD", "oauth-bearer-token")
         .with_env("IMAP_AUTHENTICATION", "oauth")
@@ -309,4 +308,22 @@ async fn idle_command_receives_new_message_and_dispatches_event() {
 
     assert_eq!(received, vec!["Idle Alert"]);
     assert_eq!(*event_subjects.lock().unwrap(), vec!["Idle Alert"]);
+}
+
+#[tokio::test]
+async fn certificate_setting() {
+    let app = Application::configure()
+        .with_env("IMAP_VALIDATE_CERT", "false")
+        .with_providers(|providers| {
+            providers.add(ImapServiceProvider::new());
+        })
+        .create();
+    let cfg = app.config().section::<ImapConfig>();
+    assert!(
+        cfg.to_core_config()
+            .unwrap_err()
+            .to_string()
+            .contains("IMAP_UNSAFE_DISABLE_TLS_VERIFICATION")
+    );
+    assert!(app.boot().await.is_err());
 }

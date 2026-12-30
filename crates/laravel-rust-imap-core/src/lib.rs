@@ -68,7 +68,9 @@ pub use crate::message::{
     Address, Attachment, AttachmentMask, Attribute, Header, Message, MessageMask, MessagePriority,
     sanitize_attachment_filename,
 };
-pub use crate::protocol::{FetchedItem, IdleNotification, ImapProtocol, ListEntry, QuotaInfo, QuotaResource};
+pub use crate::protocol::{
+    FetchedItem, IdleNotification, ImapProtocol, ListEntry, QuotaInfo, QuotaResource, Removal,
+};
 pub use crate::query::{AVAILABLE_CRITERIA, SearchClause, WhereQuery, format_imap_date};
 pub use crate::wire::{
     EncodedArg, ImapValue, RawFrame, ResponseLine, build_command_chunks, encode_imap_literal,

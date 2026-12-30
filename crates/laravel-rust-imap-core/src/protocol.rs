@@ -150,7 +150,10 @@ impl ImapStream {
 pub struct ImapProtocol {
     pub(crate) latest_exists: Option<u32>,
     broken: bool,
-    prefix: u64,
+    pub(crate) prefix: u64,
+    pub(crate) selected: Option<(String, u32)>,
+    pub(crate) destination: Option<(u32, u32, u32)>,
+    authenticated_caps: bool,
     nodes: NodeBudget,
     search_ids: Vec<u32>,
     stream: ImapStream,
@@ -228,6 +231,9 @@ impl ImapProtocol {
             search_ids: Vec::new(),
             prefix: std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), 0u64),
             limits,
+            selected: None,
+            destination: None,
+            authenticated_caps: false,
             capabilities: Vec::new(),
             uid_cache: None,
             uid_cache_enabled,
@@ -384,6 +390,7 @@ impl ImapProtocol {
 
         let user_arg = encode_imap_string(username)?;
         let pass_arg = encode_imap_string(password)?;
+        self.authenticated_caps = false;
         self.execute("LOGIN", &[user_arg, pass_arg], true)
             .await
             .map_err(|e| match e {
@@ -426,6 +433,7 @@ impl ImapProtocol {
                 "control characters are forbidden in XOAUTH2 credentials".into(),
             ));
         }
+        self.authenticated_caps = false;
         let raw_sasl = format!("user={username}\x01auth=Bearer {token}\x01\x01");
         let encoded = BASE64_STANDARD.encode(raw_sasl.as_bytes());
         let tag = self.next_tag();
@@ -455,6 +463,7 @@ impl ImapProtocol {
                 });
             }
             let resp = self.read_one_line_with_budget(timeout, &mut budget).await?;
+            self.observe(&resp);
             match resp {
                 ResponseLine::Continuation(_challenge) => {
                     // Per XOAUTH2 spec, acknowledge server error challenge with empty line so
@@ -506,8 +515,48 @@ impl ImapProtocol {
                 }
             }
         }
+        self.authenticated_caps = true;
         self.capabilities = caps.clone();
         Ok(caps)
+    }
+
+    fn response_metadata(&mut self, code: &str) {
+        let mut words = code.split_whitespace();
+        match words.next().unwrap_or_default().to_ascii_uppercase().as_str() {
+            "CAPABILITY" => {
+                self.capabilities = words.map(str::to_owned).collect();
+                self.authenticated_caps = true;
+            }
+            "COPYUID" | "APPENDUID" => {
+                let nums: Vec<_> = words.take(4).map(str::parse::<u32>).collect();
+                self.destination = match nums.as_slice() {
+                    [Ok(v), Ok(src), Ok(dst)] => Some((*v, *src, *dst)),
+                    [Ok(v), Ok(dst)] => Some((*v, 0, *dst)),
+                    _ => None,
+                };
+            }
+            _ => {}
+        }
+    }
+
+    fn observe(&mut self, line: &ResponseLine) {
+        match line {
+            ResponseLine::Tagged { code: Some(code), .. } => self.response_metadata(code),
+            ResponseLine::Untagged { raw_text, .. } => {
+                if raw_text
+                    .split_whitespace()
+                    .next()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("CAPABILITY"))
+                {
+                    self.response_metadata(raw_text);
+                } else if let Some((_, rest)) = raw_text.split_once(' ')
+                    && let (Some(code), _) = split_response_code(rest.trim())
+                {
+                    self.response_metadata(&code);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Sends `NOOP` to check liveness.
@@ -631,12 +680,14 @@ impl ImapProtocol {
 
     /// Sends `SELECT <folder>` (read-write) and clears the UID cache.
     pub async fn select(&mut self, folder: &str) -> Result<MailboxSelectInfo> {
+        self.selected = None;
         self.uid_cache = None;
         self.select_or_examine("SELECT", folder, false).await
     }
 
     /// Sends `EXAMINE <folder>` (read-only).
     pub async fn examine(&mut self, folder: &str) -> Result<MailboxSelectInfo> {
+        self.selected = None;
         self.uid_cache = None;
         self.select_or_examine("EXAMINE", folder, true).await
     }
@@ -693,6 +744,9 @@ impl ImapProtocol {
                     }
                 }
             }
+        }
+        if !read_only {
+            self.selected = Some((folder.to_owned(), info.uidvalidity));
         }
         Ok(info)
     }
@@ -1074,6 +1128,7 @@ impl ImapProtocol {
     /// Sends `[UID ]COPY <seq_set> <destination>`.
     pub async fn copy(&mut self, seq_set: &str, destination: &str, sequence: SequenceType) -> Result<()> {
         validate_sequence_set(seq_set)?;
+        self.destination = None;
         let dest_arg = encode_imap_string(destination)?;
         let cmd = match sequence {
             SequenceType::Uid => "UID COPY",
@@ -1091,8 +1146,9 @@ impl ImapProtocol {
         seq_set: &str,
         destination: &str,
         sequence: SequenceType,
-    ) -> Result<()> {
+    ) -> Result<Removal> {
         validate_sequence_set(seq_set)?;
+        self.destination = None;
         let dest_arg = encode_imap_string(destination)?;
         let cmd = match sequence {
             SequenceType::Uid => "UID MOVE",
@@ -1104,7 +1160,7 @@ impl ImapProtocol {
         {
             Ok(_) => {
                 self.uid_cache = None;
-                Ok(())
+                Ok(Removal::Removed)
             }
             Err(ImapError::ServerError {
                 status: ResponseStatus::Bad | ResponseStatus::No,
@@ -1114,15 +1170,18 @@ impl ImapProtocol {
                 self.store(seq_set, &["\\Deleted".into()], true, true, sequence)
                     .await?;
                 if sequence == SequenceType::Uid {
-                    self.expunge_uid(seq_set).await?;
+                    return self.expunge_uid(seq_set).await;
                 }
-                Ok(())
+                Ok(Removal::Flagged)
             }
             Err(other) => Err(other),
         }
     }
 
-    pub(crate) async fn expunge_uid(&mut self, set: &str) -> Result<()> {
+    pub(crate) async fn expunge_uid(&mut self, set: &str) -> Result<Removal> {
+        if !self.authenticated_caps {
+            self.capability().await?;
+        }
         if self
             .capabilities
             .iter()
@@ -1130,9 +1189,11 @@ impl ImapProtocol {
         {
             self.execute("UID EXPUNGE", &[EncodedArg::Atom(set.to_owned())], false)
                 .await?;
+            self.uid_cache = None;
+            return Ok(Removal::Removed);
         }
         self.uid_cache = None;
-        Ok(())
+        Ok(Removal::Flagged)
     }
     /// Sends `EXPUNGE` and clears the UID cache.
     pub async fn expunge(&mut self) -> Result<()> {
@@ -1148,7 +1209,8 @@ impl ImapProtocol {
         raw_message: &[u8],
         flags: Option<&[String]>,
         internal_date: Option<&str>,
-    ) -> Result<()> {
+    ) -> Result<Option<(u32, u32)>> {
+        self.destination = None;
         if raw_message.len() > self.limits.max_literal_bytes {
             return Err(ImapError::LimitExceeded {
                 limit: "max_literal_bytes",
@@ -1172,7 +1234,7 @@ impl ImapProtocol {
         }
         args.push(encode_imap_literal(raw_message)?);
         self.execute("APPEND", &args, false).await?;
-        Ok(())
+        Ok(self.destination.map(|(v, _, u)| (v, u)))
     }
 
     /// Enters RFC 2177 `IDLE`, waits up to `timeout` for untagged server notifications (calling
@@ -1412,6 +1474,12 @@ impl ImapProtocol {
                         });
                     }
                     let resp = self.read_one_line_with_budget(timeout, &mut budget).await?;
+                    if matches!(
+                        command,
+                        "LOGIN" | "UID COPY" | "COPY" | "UID MOVE" | "MOVE" | "APPEND"
+                    ) {
+                        self.observe(&resp);
+                    }
                     match resp {
                         ResponseLine::Continuation(_) => break,
                         ResponseLine::Untagged { ref tokens, .. } => {
@@ -1454,6 +1522,12 @@ impl ImapProtocol {
                 });
             }
             let resp = self.read_one_line_with_budget(timeout, &mut budget).await?;
+            if matches!(
+                command,
+                "LOGIN" | "UID COPY" | "COPY" | "UID MOVE" | "MOVE" | "APPEND"
+            ) {
+                self.observe(&resp);
+            }
             match resp {
                 ResponseLine::Untagged { ref tokens, .. } => {
                     if tokens
@@ -1729,4 +1803,13 @@ impl ServerCertVerifier for UnsafeNoCertificateVerification {
             .signature_verification_algorithms
             .supported_schemes()
     }
+}
+
+/// Result for the original message after a move or delete.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Removal {
+    /// The server completed MOVE or UID EXPUNGE.
+    Removed,
+    /// The source remains marked for deletion.
+    Flagged,
 }

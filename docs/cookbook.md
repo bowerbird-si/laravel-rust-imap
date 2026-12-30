@@ -177,4 +177,4 @@ async fn archive_or_restore(
 }
 ```
 
-**How it works and pitfalls:** `Client::move_message` inspects `UIDNEXT` on the destination folder first so it can return the newly assigned message in `archive_folder` and emit `ImapEvent::MessageMoved`.
+**How it works and pitfalls:** `Client::move_message` uses COPYUID or checks the Message-ID of the UIDNEXT candidate. The event can carry an empty destination message when identification is inconclusive.

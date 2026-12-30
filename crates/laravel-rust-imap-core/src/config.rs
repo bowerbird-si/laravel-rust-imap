@@ -913,6 +913,14 @@ fn parse_account_json(val: &JsonValue) -> Result<AccountConfig> {
             _ => Encryption::Ssl,
         };
     }
+    if val.get("validate_cert").and_then(JsonValue::as_bool) == Some(false)
+        && val
+            .get("unsafe_disable_tls_verification")
+            .and_then(JsonValue::as_bool)
+            != Some(true)
+    {
+        return Err(ImapError::InvalidConfig("validate_cert=false is not accepted silently; set unsafe_disable_tls_verification=true to disable TLS certificate verification explicitly".into()));
+    }
     if val
         .get("unsafe_disable_tls_verification")
         .and_then(JsonValue::as_bool)
@@ -989,7 +997,7 @@ fn default_account_json() -> JsonValue {
         "port": 993,
         "protocol": "imap",
         "encryption": "ssl",
-        "validate_cert": true,
+        "unsafe_disable_tls_verification": false,
         "username": "root@example.com",
         "password": "",
         "authentication": null,

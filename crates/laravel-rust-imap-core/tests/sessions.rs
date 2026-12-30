@@ -36,6 +36,18 @@ async fn server(case: &'static str) -> (Client, Arc<Mutex<Vec<String>>>) {
                     log.lock().unwrap().push(cmd.into());
                     let mut data = String::new();
                     let mut status = "OK";
+                    if cmd.starts_with("APPEND ") {
+                        r.get_mut().write_all(b"+ ready\r\n").await.unwrap();
+                        r.read_line(&mut String::new()).await.unwrap();
+                        r.get_mut()
+                            .write_all(format!("{tag} OK [APPENDUID 45 12] appended\r\n").as_bytes())
+                            .await
+                            .unwrap();
+                        continue;
+                    }
+                    if cmd.starts_with("LOGIN ") && case == "login" {
+                        data = "* CAPABILITY IMAP4rev1 UIDPLUS\r\n".into();
+                    }
                     if cmd == "CAPABILITY" {
                         data = "* CAPABILITY IMAP4rev1 IDLE\r\n".into();
                         if case == "plus" {
@@ -43,6 +55,21 @@ async fn server(case: &'static str) -> (Client, Arc<Mutex<Vec<String>>>) {
                         }
                     }
                     if cmd.starts_with("SELECT") && cmd.contains("absent") {
+                        status = "NO";
+                    }
+                    if case == "assigned" && cmd.starts_with("SELECT") {
+                        data = "* OK [UIDVALIDITY 45] selected\r\n".into();
+                    }
+                    if case == "assigned" && cmd.starts_with("UID COPY") {
+                        data = "* OK [COPYUID 45 7 9] copied\r\n".into();
+                    }
+                    if cmd.starts_with("SELECT") && case == "epoch" {
+                        data = format!("* OK [UIDVALIDITY {}] selected\r\n", session + 1);
+                    }
+                    if cmd.starts_with("EXAMINE") && case == "next" {
+                        data = "* OK [UIDNEXT 7] next\r\n".into();
+                    }
+                    if cmd.starts_with("UID COPY") && case == "trash" {
                         status = "NO";
                     }
                     if cmd == "NOOP" && session == 0 && case == "pause" {
@@ -55,7 +82,9 @@ async fn server(case: &'static str) -> (Client, Arc<Mutex<Vec<String>>>) {
                         data = format!("* FLAGS ({})\r\n", "x ".repeat(1000)).repeat(1100);
                     }
                     if cmd.contains("SEARCH") {
-                        data = if case == "large" {
+                        data = if case == "mod" {
+                            "* SEARCH 7 8 (MODSEQ 51)\r\n".into()
+                        } else if case == "large" {
                             format!("* SEARCH{}\r\n", " 123456".repeat(12000))
                         } else {
                             "* SEARCH 7\r\n".into()
@@ -81,12 +110,19 @@ async fn server(case: &'static str) -> (Client, Arc<Mutex<Vec<String>>>) {
                         }
                     }
                     if cmd.contains("FETCH") {
-                        let h = "Subject: sample\r\nMessage-ID: <other@example.org>\r\n\r\n";
+                        let h = if case == "parents" {
+                            "In-Reply-To: <two@example.org> <seed@example.org>\r\nMessage-ID: <child@example.org>\r\n\r\n"
+                        } else {
+                            "Subject: sample\r\nMessage-ID: <other@example.org>\r\n\r\n"
+                        };
                         let n = if cmd.contains("FETCH 2 ") { 2 } else { 1 };
                         data = format!(
                             "* {n} FETCH (UID 7 BODY[HEADER] {{{}}}\r\n{h} BODY[TEXT] {{4}}\r\nmail)\r\n",
                             h.len()
                         );
+                        if case == "assigned" && cmd.contains("FETCH 9 ") {
+                            data = data.replace("UID 7", "UID 9");
+                        }
                         if case == "merge" {
                             data.push_str(
                                 "* 1 FETCH (UID 7 FLAGS (\\Seen))\r\n* 7 FETCH (FLAGS (\\Seen))\r\n",
@@ -261,11 +297,9 @@ fn inline_images() {
 }
 #[test]
 fn config_verification() {
-    let cfg = Config::from_merged_json(&serde_json::json!({"accounts":{"default":{"validate_cert":false}}}))
-        .unwrap();
-    assert_eq!(
-        cfg.account_config(Some("default")).unwrap().tls_verification,
-        TlsVerification::DefaultRoots
+    assert!(
+        Config::from_merged_json(&serde_json::json!({"accounts":{"default":{"validate_cert":false}}}))
+            .is_err()
     );
 }
 #[tokio::test]
@@ -282,7 +316,7 @@ async fn section_order() {
 #[tokio::test]
 async fn transfer_by_uid() {
     let (mut c, l) = server("plus").await;
-    c.capabilities().await.unwrap();
+
     c.protocol_mut()
         .await
         .unwrap()
@@ -292,4 +326,125 @@ async fn transfer_by_uid() {
     let log = l.lock().unwrap();
     assert!(log.iter().any(|s| s == "UID EXPUNGE 7"));
     assert!(!log.iter().any(|s| s == "EXPUNGE"));
+}
+
+#[tokio::test]
+async fn mailbox_generation() {
+    for case in ["epoch", "plain"] {
+        let (mut c, l) = server(case).await;
+        let mut m = c.fetch_message_by_uid("A", 7).await.unwrap();
+        c.reconnect().await.unwrap();
+        assert!(matches!(
+            c.set_flag("A", &mut m, &["Seen"]).await,
+            Err(ImapError::MailboxChanged)
+        ));
+        assert!(!l.lock().unwrap().iter().any(|s| s.contains("STORE")));
+    }
+}
+#[tokio::test]
+async fn destination_names() {
+    let (mut c, l) = server("").await;
+    let mut m = c.fetch_message_by_uid("A", 7).await.unwrap();
+    c.copy_message("A", &m, "Entwürfe", false).await.unwrap();
+    c.move_message("A", &m, "Entwürfe", false).await.unwrap();
+    c.delete_message("A", &mut m, true, Some("Entwürfe"), true)
+        .await
+        .unwrap();
+    assert_eq!(
+        l.lock()
+            .unwrap()
+            .iter()
+            .filter(|s| s.starts_with("EXAMINE") && s.contains("Entw&APw-rfe"))
+            .count(),
+        3
+    );
+}
+#[tokio::test]
+async fn trash_order() {
+    let (mut c, l) = server("trash").await;
+    let mut m = c.fetch_message_by_uid("A", 7).await.unwrap();
+    assert!(
+        c.delete_message("A", &mut m, true, Some("B"), true)
+            .await
+            .is_err()
+    );
+    assert!(!l.lock().unwrap().iter().any(|s| s.contains("STORE")));
+}
+#[tokio::test]
+async fn search_metadata() {
+    let (mut c, _) = server("mod").await;
+    assert_eq!(c.search("A", &WhereQuery::new().all()).await.unwrap(), [7, 8]);
+}
+#[tokio::test]
+async fn parent_list() {
+    let (mut c, _) = server("parents").await;
+    let m = Message::from_str(
+        "Message-ID: <seed@example.org>\r\n\r\nbody",
+        &Config::new(),
+        &ProtocolLimits::new(),
+    )
+    .unwrap();
+    assert_eq!(c.thread_messages("A", &m, None).await.unwrap().len(), 2);
+}
+#[tokio::test]
+async fn destination_identity() {
+    let (mut c, _) = server("next").await;
+    let mut m = c.fetch_message_by_uid("A", 7).await.unwrap();
+    m.header.message_id = "first@example.org".into();
+    assert!(c.copy_message("A", &m, "B", false).await.unwrap().is_none());
+}
+#[tokio::test]
+async fn pending_arrivals() {
+    let (mut c, _) = server("done").await;
+    let mut count = 0;
+    c.idle_folder("A", Duration::from_millis(100), |_| {
+        count += 1;
+        std::thread::sleep(Duration::from_millis(120));
+        true
+    })
+    .await
+    .unwrap();
+    assert_eq!(count, 2);
+}
+
+#[tokio::test]
+async fn assigned_destination() {
+    let (mut c, _) = server("assigned").await;
+    let m = c.fetch_message_by_uid("A", 7).await.unwrap();
+    let copied = c.copy_message("A", &m, "B", false).await.unwrap().unwrap();
+    assert_eq!(copied.uid, 9);
+}
+
+#[tokio::test]
+async fn folder_commands() {
+    let (mut c, l) = server("").await;
+    let name = "Entwürfe & Co";
+    c.select_folder(name).await.unwrap();
+    c.folder_status(name).await.unwrap();
+    assert_eq!(
+        c.append_message(name, b"mail", None, None).await.unwrap(),
+        Some((45, 12))
+    );
+    c.rename_folder(name, "A & B", false).await.unwrap();
+    let log = l.lock().unwrap();
+    for command in ["SELECT ", "STATUS ", "APPEND ", "RENAME "] {
+        assert!(
+            log.iter()
+                .any(|s| s.starts_with(command) && s.contains("Entw&APw-rfe &- Co"))
+        );
+    }
+    assert!(
+        log.iter()
+            .any(|s| s.starts_with("RENAME ") && s.contains("A &- B"))
+    );
+}
+#[tokio::test]
+async fn login_options() {
+    let (mut c, l) = server("login").await;
+    let mut m = c.fetch_message_by_uid("A", 7).await.unwrap();
+    assert_eq!(
+        c.delete_message("A", &mut m, true, None, false).await.unwrap(),
+        Removal::Removed
+    );
+    assert!(!l.lock().unwrap().iter().any(|s| s == "CAPABILITY"));
 }

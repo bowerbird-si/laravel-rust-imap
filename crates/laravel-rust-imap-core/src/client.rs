@@ -247,7 +247,10 @@ impl Client {
 
     /// Sends RFC 2087 `GETQUOTAROOT <mailbox>`. PHP: `Client::getQuotaRoot()`.
     pub async fn quota_root(&mut self, mailbox: &str) -> Result<QuotaInfo> {
-        self.protocol_mut().await?.get_quota_root(mailbox).await
+        self.protocol_mut()
+            .await?
+            .get_quota_root(&encode_utf7_imap(mailbox))
+            .await
     }
 
     /// Sends `EXPUNGE`. PHP: `Client::expunge()`.
@@ -264,8 +267,13 @@ impl Client {
     /// PHP equivalent: `Client::getFolders($hierarchical, $parent_folder, $soft_fail)`.
     pub async fn folders(&mut self, hierarchical: bool, parent_folder: Option<&str>) -> Result<Vec<Folder>> {
         let mut remaining = self.account.limits.max_response_lines;
-        self.list_level(hierarchical, parent_folder, 0, &mut remaining)
-            .await
+        self.list_level(
+            hierarchical,
+            parent_folder.map(encode_utf7_imap).as_deref(),
+            0,
+            &mut remaining,
+        )
+        .await
     }
 
     async fn list_level(
@@ -380,7 +388,9 @@ impl Client {
         let wire_path = encode_utf7_imap(folder_path);
         if !force_select
             && self.active_folder.as_deref() == Some(wire_path.as_str())
-            && self.protocol.as_ref().is_some_and(|p| !p.is_broken())
+            && self.protocol.as_ref().is_some_and(|p| {
+                !p.is_broken() && p.selected.as_ref().is_some_and(|(path, _)| path == &wire_path)
+            })
         {
             return Ok(None);
         }
@@ -515,14 +525,14 @@ impl Client {
         self.protocol_mut().await?.unsubscribe_folder(&wire_path).await
     }
 
-    /// Appends a raw RFC 5322 message to a folder. PHP: `Folder::appendMessage()`.
+    /// Appends a raw RFC 5322 message and returns (UIDVALIDITY, UID) when available. PHP: `Folder::appendMessage()`.
     pub async fn append_message(
         &mut self,
         folder_path: &str,
         raw_message: &[u8],
         flags: Option<&[String]>,
         internal_date: Option<&str>,
-    ) -> Result<()> {
+    ) -> Result<Option<(u32, u32)>> {
         let wire_path = encode_utf7_imap(folder_path);
         self.protocol_mut()
             .await?
@@ -875,7 +885,7 @@ impl Client {
                 .unwrap_or_default();
             let raw_body = item.body.unwrap_or_default();
             let raw_flags = item.flags.unwrap_or_default();
-            let uid = item.uid.unwrap_or(id);
+            let uid = item.uid.unwrap_or_default();
 
             match Message::from_raw_parts(
                 uid,
@@ -889,6 +899,11 @@ impl Client {
                 Ok(mut msg) => {
                     if let Some(sz) = item.size {
                         msg.size = sz;
+                    }
+                    if let Some(proto) = &self.protocol
+                        && let Some((path, validity)) = &proto.selected
+                    {
+                        msg.origin = Some((path.clone(), uid, *validity, proto.prefix));
                     }
                     msg.folder_path = Some(folder_path.to_owned());
                     result.messages.push(msg);
@@ -912,11 +927,55 @@ impl Client {
     // Message mutations (flags, copy, move, delete, restore, thread)
     // -----------------------------------------------------------------------
 
+    async fn select_message(&mut self, folder: &str, msg: &Message) -> Result<()> {
+        let Some((path, uid, validity, session)) = &msg.origin else {
+            return Err(ImapError::MailboxChanged);
+        };
+        if *uid == 0
+            || *uid != msg.uid
+            || *path != encode_utf7_imap(folder)
+            || msg.folder_path.as_deref() != Some(folder)
+        {
+            return Err(ImapError::MailboxChanged);
+        }
+        self.open_folder(folder, false).await?;
+        let p = self.protocol_mut().await?;
+        if p.selected.as_ref() != Some(&(path.clone(), *validity)) || (*validity == 0 && p.prefix != *session)
+        {
+            return Err(ImapError::MailboxChanged);
+        }
+        Ok(())
+    }
+
+    async fn destination_message(
+        &mut self,
+        folder: &str,
+        source: &Message,
+        status: &MailboxSelectInfo,
+    ) -> Option<Message> {
+        let assigned = self.protocol.as_ref()?.destination;
+        let (validity, uid) = match assigned {
+            Some((v, src, dst)) if src == 0 || src == source.uid => (v, dst),
+            Some(_) => return None,
+            None if !source.message_id().is_empty() => (status.uidvalidity, status.uidnext),
+            None => return None,
+        };
+        if uid == 0 {
+            return None;
+        }
+        let selected = self.select_folder(folder).await.ok()?;
+        if validity != 0 && selected.uidvalidity != validity {
+            return None;
+        }
+        let msg = self.fetch_message_by_uid(folder, uid).await.ok()?;
+        (assigned.is_some() || msg.message_id() == source.message_id()).then_some(msg)
+    }
+
     /// Adds one or more flags to a message and emits [`ImapEvent::FlagNew`].
     ///
     /// PHP equivalent: `Message::setFlag()` / `Message::addFlag()`.
     pub async fn set_flag(&mut self, folder_path: &str, message: &mut Message, flags: &[&str]) -> Result<()> {
-        self.open_folder(folder_path, false).await?;
+        self.select_message(folder_path, message).await?;
         let wire_flags: Vec<String> = flags
             .iter()
             .map(|f| {
@@ -956,7 +1015,7 @@ impl Client {
         message: &mut Message,
         flags: &[&str],
     ) -> Result<()> {
-        self.open_folder(folder_path, false).await?;
+        self.select_message(folder_path, message).await?;
         let wire_flags: Vec<String> = flags
             .iter()
             .map(|f| {
@@ -987,7 +1046,7 @@ impl Client {
         Ok(())
     }
 
-    /// Copies a message to `target_folder`, returns the new message (resolved via `UIDNEXT`),
+    /// Copies a message to `target_folder`, returns the new message if its identity is confirmed,
     /// and emits [`ImapEvent::MessageCopied`].
     ///
     /// PHP equivalent: `Message::copy()`.
@@ -999,21 +1058,18 @@ impl Client {
         _expunge: bool,
     ) -> Result<Option<Message>> {
         let target_wire = encode_utf7_imap(target_folder);
-        let target_status = self.examine_folder(&target_wire).await?;
-        let predicted_uid = target_status.uidnext;
+        let target_status = self.examine_folder(target_folder).await?;
 
-        self.open_folder(source_folder, true).await?;
+        self.select_message(source_folder, message).await?;
         let seq = message.uid.to_string();
         self.protocol_mut()
             .await?
             .copy(&seq, &target_wire, SequenceType::Uid)
             .await?;
 
-        let new_msg = if predicted_uid > 0 {
-            self.fetch_message_by_uid(target_folder, predicted_uid).await.ok()
-        } else {
-            None
-        };
+        let new_msg = self
+            .destination_message(target_folder, message, &target_status)
+            .await;
         self.emit(ImapEvent::MessageCopied {
             old_message: Box::new(message.clone()),
             new_message: new_msg.clone().map(Box::new),
@@ -1022,7 +1078,7 @@ impl Client {
     }
 
     /// Moves a message to `target_folder` (using RFC 6851 `MOVE` with RFC 4315 fallback),
-    /// returns the moved message in `target_folder`, and emits [`ImapEvent::MessageMoved`].
+    /// returns the source disposition and the identified message in `target_folder`, and emits [`ImapEvent::MessageMoved`].
     ///
     /// PHP equivalent: `Message::move()`.
     pub async fn move_message(
@@ -1031,28 +1087,26 @@ impl Client {
         message: &Message,
         target_folder: &str,
         _expunge: bool,
-    ) -> Result<Option<Message>> {
+    ) -> Result<(crate::Removal, Option<Message>)> {
         let target_wire = encode_utf7_imap(target_folder);
-        let target_status = self.examine_folder(&target_wire).await?;
-        let predicted_uid = target_status.uidnext;
+        let target_status = self.examine_folder(target_folder).await?;
 
-        self.open_folder(source_folder, true).await?;
+        self.select_message(source_folder, message).await?;
         let seq = message.uid.to_string();
-        self.protocol_mut()
+        let removal = self
+            .protocol_mut()
             .await?
             .move_messages(&seq, &target_wire, SequenceType::Uid)
             .await?;
 
-        let new_msg = if predicted_uid > 0 {
-            self.fetch_message_by_uid(target_folder, predicted_uid).await.ok()
-        } else {
-            None
-        };
+        let new_msg = self
+            .destination_message(target_folder, message, &target_status)
+            .await;
         self.emit(ImapEvent::MessageMoved {
             old_message: Box::new(message.clone()),
             new_message: new_msg.clone().map(Box::new),
         });
-        Ok(new_msg)
+        Ok((removal, new_msg))
     }
 
     /// Marks a message `\Deleted`, optionally moves it to trash (`force_move`), optionally
@@ -1066,25 +1120,31 @@ impl Client {
         expunge: bool,
         trash_path: Option<&str>,
         force_move: bool,
-    ) -> Result<()> {
-        self.set_flag(folder_path, message, &["Deleted"]).await?;
-        if force_move {
+    ) -> Result<crate::Removal> {
+        let removal = if force_move {
             let trash = trash_path
-                .map(str::to_owned)
-                .unwrap_or_else(|| self.config.options.common_folders.trash.clone());
-            let _ = self.move_message(folder_path, message, &trash, false).await?;
-        }
-        if expunge && !force_move && message.uid > 0 {
-            self.open_folder(folder_path, false).await?;
-            self.protocol_mut()
-                .await?
-                .expunge_uid(&message.uid.to_string())
-                .await?;
-        }
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&self.config.options.common_folders.trash)
+                .to_owned();
+            if trash.is_empty() {
+                return Err(ImapError::InvalidConfig("trash folder required".into()));
+            }
+            self.move_message(folder_path, message, &trash, false).await?.0
+        } else {
+            self.set_flag(folder_path, message, &["Deleted"]).await?;
+            if expunge {
+                self.protocol_mut()
+                    .await?
+                    .expunge_uid(&message.uid.to_string())
+                    .await?
+            } else {
+                crate::Removal::Flagged
+            }
+        };
         self.emit(ImapEvent::MessageDeleted {
             message: Box::new(message.clone()),
         });
-        Ok(())
+        Ok(removal)
     }
 
     /// Unsets `\Deleted` on a message and emits
@@ -1124,7 +1184,13 @@ impl Client {
             frontier.push(seed.header.message_id.clone());
         }
         if !seed.header.in_reply_to.is_empty() {
-            frontier.push(seed.header.in_reply_to.clone());
+            frontier.extend(
+                seed.header
+                    .in_reply_to
+                    .split_whitespace()
+                    .take(32)
+                    .map(str::to_owned),
+            );
         }
         collected.push(seed.clone());
 
@@ -1154,7 +1220,7 @@ impl Client {
                         if collected.len() >= 100 {
                             return Ok(collected);
                         }
-                        if msg.header.in_reply_to != mid {
+                        if !msg.header.in_reply_to.split_whitespace().any(|id| id == mid) {
                             continue;
                         }
                         if !msg.header.message_id.is_empty() && seen_ids.insert(msg.header.message_id.clone())
@@ -1181,7 +1247,13 @@ impl Client {
                         if !msg.header.message_id.is_empty() && seen_ids.insert(msg.header.message_id.clone())
                         {
                             if !msg.header.in_reply_to.is_empty() {
-                                frontier.push(msg.header.in_reply_to.clone());
+                                frontier.extend(
+                                    msg.header
+                                        .in_reply_to
+                                        .split_whitespace()
+                                        .take(searches)
+                                        .map(str::to_owned),
+                                );
                             }
                             collected.push(msg);
                         }
@@ -1248,10 +1320,12 @@ impl Client {
             if next <= count {
                 break;
             }
-            while count < next && tokio::time::Instant::now() < deadline {
+            while count < next {
                 count += 1;
                 let msg = self.fetch_message_by_msgn(folder_path, count).await?;
-                if let Some(n) = self.protocol.as_ref().and_then(|p| p.latest_exists) {
+                if tokio::time::Instant::now() < deadline
+                    && let Some(n) = self.protocol.as_ref().and_then(|p| p.latest_exists)
+                {
                     next = n;
                 }
                 self.emit(ImapEvent::MessageNew {

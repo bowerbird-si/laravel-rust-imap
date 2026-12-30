@@ -53,6 +53,16 @@ fn conformance_config_defaults() {
         let id = case["id"].as_str().expect("id");
         assert_eq!(id, expected["id"].as_str().expect("expected id"));
 
+        // Compare the same verification policy under the Rust opt-out key.
+        let mut expected = expected.clone();
+        if let Some(obj) = expected["value"].as_object_mut()
+            && let Some(enabled) = obj.remove("validate_cert")
+        {
+            obj.insert(
+                "unsafe_disable_tls_verification".into(),
+                Value::Bool(!enabled.as_bool().unwrap()),
+            );
+        }
         match case["kind"].as_str().expect("kind") {
             "php_config_key" => {
                 let key = case["key"].as_str().expect("key");
@@ -914,7 +924,9 @@ async fn handle_mock_conn(socket: tokio::net::TcpStream, state: Arc<Mutex<MockSt
                     && toks.get(1).map(String::as_str) == Some("secret-pass")
                 {
                     let _ = write_half
-                        .write_all(format!("{tag} OK LOGIN completed\r\n").as_bytes())
+                        .write_all(
+                            format!("{tag} OK [CAPABILITY IMAP4rev1 UIDPLUS] LOGIN completed\r\n").as_bytes(),
+                        )
                         .await;
                 } else {
                     let _ = write_half
@@ -1801,6 +1813,7 @@ Appended body line.\r\n";
             .move_message("INBOX", &appended, "INBOX/Trash", false)
             .await
             .expect("move")
+            .1
             .unwrap();
         assert_eq!(u64::from(moved.uid), exp["moved_uid"].as_u64().unwrap());
         assert_eq!(
