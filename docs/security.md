@@ -45,3 +45,14 @@ See the full [threat model](../design/threat-model.md) and our [security policy]
 - **Sanitize HTML bodies:** `message.html_body()` and `message.mask().html_body_with_embedded_base64_images()` contain untrusted sender HTML. Sanitize before rendering in a browser and serve with a strict Content-Security-Policy.
 - **Scan attachments:** Scan untrusted attachment bytes (for example with [laravel-rust-clamav](https://oss.bowerbird.si/clamav/)) before opening, serving, or executing them.
 - **Authorize account access:** Verify that the current user or tenant is permitted to query the target account, folder, or message UID.
+
+The raw message limit is the sum of `max_headers_bytes` (1 MiB) and
+`max_body_bytes` (25 MiB). Each section must also fit its own limit.
+A folder listing shares `max_response_lines` across the hierarchy.
+Its depth follows `max_bodystructure_depth` up to 64.
+Saving an attachment requires a new file name. Choose a different name if the file exists.
+
+The maximum configurable nesting is 128 for IMAP lists and 64 for MIME parts.
+A response frame can include up to 1,024 literals, or fewer if
+`max_response_lines` is lower. A MIME parsing error ends the fetch even when
+the query allows missing messages.

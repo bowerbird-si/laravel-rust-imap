@@ -54,7 +54,7 @@ pub struct QuotaResource {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub struct QuotaInfo {
-    /// Quota root name (e.g., `"#user/bob@example.test"`).
+    /// Quota root name (e.g., `"#user/inbox@example.org"`).
     pub root: String,
     /// Quota resources reported for this root.
     pub resources: Vec<QuotaResource>,
@@ -346,8 +346,8 @@ impl ImapProtocol {
         self.execute("LOGIN", &[user_arg, pass_arg], true)
             .await
             .map_err(|e| match e {
-                ImapError::ServerError { message, .. } => ImapError::AuthFailed(message),
-                other => other,
+                ImapError::Timeout(_) | ImapError::LimitExceeded { .. } | ImapError::Io(_) => e,
+                _ => ImapError::AuthFailed("LOGIN failed".into()),
             })?;
         Ok(())
     }
@@ -357,6 +357,23 @@ impl ImapProtocol {
     /// Refuses plaintext transmission over an unencrypted connection unless
     /// `allow_unsafe_plaintext_auth` was explicitly enabled.
     pub async fn authenticate_xoauth2(&mut self, username: &str, token: &str) -> Result<()> {
+        tokio::time::timeout(
+            self.limits.command_timeout,
+            self.authenticate_inner(username, token),
+        )
+        .await
+        .map_err(|_| ImapError::Timeout("authenticate_xoauth2"))?
+        .map_err(|e| match e {
+            ImapError::Timeout(_)
+            | ImapError::LimitExceeded { .. }
+            | ImapError::Io(_)
+            | ImapError::PlaintextAuthRefused
+            | ImapError::CommandInjection(_) => e,
+            _ => ImapError::AuthFailed("AUTHENTICATE failed".into()),
+        })
+    }
+
+    async fn authenticate_inner(&mut self, username: &str, token: &str) -> Result<()> {
         if !self.stream.is_encrypted() && !self.allow_unsafe_plaintext_auth {
             return Err(ImapError::PlaintextAuthRefused);
         }
@@ -820,8 +837,12 @@ impl ImapProtocol {
                 max: max_bytes,
             });
         }
-        writer.write_all(&data).await?;
-        writer.flush().await?;
+        tokio::time::timeout(self.limits.command_timeout, async {
+            writer.write_all(&data).await?;
+            writer.flush().await
+        })
+        .await
+        .map_err(|_| ImapError::Timeout("fetch_body_to_writer"))??;
         Ok(data.len())
     }
 
@@ -1040,9 +1061,18 @@ impl ImapProtocol {
 
         // Wait for `+ idling` continuation (buffering any untagged lines that arrive before `+`).
         let mut early_events = Vec::new();
+        let mut lines_left = self.limits.max_response_lines;
+        let start = tokio::time::Instant::now();
         let mut budget = self.limits.max_response_bytes;
         loop {
-            let line = self.read_one_line_with_budget(cmd_timeout, &mut budget).await?;
+            lines_left = lines_left.checked_sub(1).ok_or(ImapError::LimitExceeded {
+                limit: "max_response_lines",
+                max: self.limits.max_response_lines,
+            })?;
+            let wait = cmd_timeout
+                .checked_sub(start.elapsed())
+                .ok_or(ImapError::Timeout("idle_start"))?;
+            let line = self.read_one_line_with_budget(wait, &mut budget).await?;
             match line {
                 ResponseLine::Continuation(_) => break,
                 ResponseLine::Untagged { tokens, raw_text } => {
@@ -1073,8 +1103,11 @@ impl ImapProtocol {
                     break;
                 }
                 let remaining = deadline - now;
-                let mut iter_budget = self.limits.max_response_bytes;
-                match self.read_one_line_with_budget(remaining, &mut iter_budget).await {
+                lines_left = lines_left.checked_sub(1).ok_or(ImapError::LimitExceeded {
+                    limit: "max_response_lines",
+                    max: self.limits.max_response_lines,
+                })?;
+                match self.read_one_line_with_budget(remaining, &mut budget).await {
                     Ok(ResponseLine::Untagged { tokens, raw_text }) => {
                         let ev = parse_idle_notification(&tokens, &raw_text);
                         if !on_event(ev) {
@@ -1113,19 +1146,16 @@ impl ImapProtocol {
         .await
         .map_err(|_| ImapError::Timeout("idle_done"))??;
 
-        let mut done_budget = self.limits.max_response_bytes;
-        let mut lines_read = 0usize;
+        let done = tokio::time::Instant::now();
         loop {
-            lines_read += 1;
-            if lines_read > self.limits.max_response_lines {
-                return Err(ImapError::LimitExceeded {
-                    limit: "max_response_lines",
-                    max: self.limits.max_response_lines,
-                });
-            }
-            let resp = self
-                .read_one_line_with_budget(done_timeout, &mut done_budget)
-                .await?;
+            lines_left = lines_left.checked_sub(1).ok_or(ImapError::LimitExceeded {
+                limit: "max_response_lines",
+                max: self.limits.max_response_lines,
+            })?;
+            let wait = done_timeout
+                .checked_sub(done.elapsed())
+                .ok_or(ImapError::Timeout("idle_done"))?;
+            let resp = self.read_one_line_with_budget(wait, &mut budget).await?;
             match resp {
                 ResponseLine::Untagged { .. } | ResponseLine::Continuation(_) => continue,
                 ResponseLine::Tagged {
@@ -1152,6 +1182,20 @@ impl ImapProtocol {
     }
 
     async fn execute(
+        &mut self,
+        command: &str,
+        args: &[EncodedArg],
+        redact_log: bool,
+    ) -> Result<Vec<ResponseLine>> {
+        tokio::time::timeout(
+            self.limits.command_timeout,
+            self.execute_inner(command, args, redact_log),
+        )
+        .await
+        .map_err(|_| ImapError::Timeout("command"))?
+    }
+
+    async fn execute_inner(
         &mut self,
         command: &str,
         args: &[EncodedArg],
@@ -1273,10 +1317,6 @@ impl ImapProtocol {
         parse_frame(&frame, self.limits.max_paren_depth)
     }
 }
-
-// Wait: let's make STARTTLS actually swap the TcpStream cleanly! Let's fix `ImapStream` to
-// support `take` via a `Disconnected` variant so STARTTLS never fails and checks buffer emptiness!
-// (We'll replace `ImapStream` and `starttls` immediately below in a clean edit!)
 
 fn parse_idle_notification(tokens: &[ImapValue], raw_text: &str) -> IdleNotification {
     if tokens.len() >= 2

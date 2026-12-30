@@ -596,40 +596,40 @@ struct MockState {
 }
 
 fn initial_mock_state() -> MockState {
-    let msg1_hdr = "From: Alice Example <alice@example.test>\r\n\
-To: Bob Example <bob@example.test>\r\n\
+    let msg1_hdr = "From: Outbox <outbox@example.org>\r\n\
+To: Inbox <inbox@example.org>\r\n\
 Subject: =?UTF-8?Q?Quarterly_Report_Caf=C3=A9?=\r\n\
 Date: Tue, 15 Dec 2026 10:00:00 +0000\r\n\
-Message-ID: <msg-1@example.test>\r\n\
+Message-ID: <msg-1@example.org>\r\n\
 MIME-Version: 1.0\r\n\
 Content-Type: multipart/alternative; boundary=\"alt-boundary-1\"\r\n";
     let msg1_body = "--alt-boundary-1\r\n\
 Content-Type: text/plain; charset=UTF-8\r\n\
 Content-Transfer-Encoding: 7bit\r\n\r\n\
-Hello Bob, here is the quarterly report.\r\n\
+Hello Inbox, here is the quarterly report.\r\n\
 --alt-boundary-1\r\n\
 Content-Type: text/html; charset=UTF-8\r\n\
 Content-Transfer-Encoding: 7bit\r\n\r\n\
-<p>Hello Bob, here is the <strong>quarterly report</strong>.</p>\r\n\
+<p>Hello Inbox, here is the <strong>quarterly report</strong>.</p>\r\n\
 --alt-boundary-1--\r\n";
 
-    let msg2_hdr = "From: Carol Example <carol@example.test>\r\n\
-To: Bob Example <bob@example.test>\r\n\
+    let msg2_hdr = "From: Archive <archive@example.org>\r\n\
+To: Inbox <inbox@example.org>\r\n\
 Subject: Re: Quarterly Report\r\n\
 Date: Tue, 15 Dec 2026 11:30:00 +0000\r\n\
-Message-ID: <msg-2@example.test>\r\n\
-In-Reply-To: <msg-1@example.test>\r\n\
-References: <msg-1@example.test>\r\n\
+Message-ID: <msg-2@example.org>\r\n\
+In-Reply-To: <msg-1@example.org>\r\n\
+References: <msg-1@example.org>\r\n\
 X-Priority: 2\r\n\
 MIME-Version: 1.0\r\n\
 Content-Type: text/plain; charset=UTF-8\r\n";
-    let msg2_body = "Thanks Alice, looks good to me.\r\n";
+    let msg2_body = "Thanks Outbox, looks good to me.\r\n";
 
-    let msg3_hdr = "From: Idle Sender <idle@example.test>\r\n\
-To: Bob Example <bob@example.test>\r\n\
+    let msg3_hdr = "From: Idle Sender <idle@example.org>\r\n\
+To: Inbox <inbox@example.org>\r\n\
 Subject: New Idle Arrival\r\n\
 Date: Tue, 15 Dec 2026 12:00:00 +0000\r\n\
-Message-ID: <msg-3@example.test>\r\n\
+Message-ID: <msg-3@example.org>\r\n\
 MIME-Version: 1.0\r\n\
 Content-Type: text/plain; charset=UTF-8\r\n";
     let msg3_body = "Arrived during IMAP IDLE.\r\n";
@@ -910,7 +910,7 @@ async fn handle_mock_conn(socket: tokio::net::TcpStream, state: Arc<Mutex<MockSt
             }
             "LOGIN" => {
                 let toks = tokenize_args(rest);
-                if toks.first().map(String::as_str) == Some("bob@example.test")
+                if toks.first().map(String::as_str) == Some("inbox@example.org")
                     && toks.get(1).map(String::as_str) == Some("secret-pass")
                 {
                     let _ = write_half
@@ -931,7 +931,7 @@ async fn handle_mock_conn(socket: tokio::net::TcpStream, state: Arc<Mutex<MockSt
                     .and_then(|b| BASE64_STANDARD.decode(b).ok())
                     .unwrap_or_default();
                 if toks.first().is_some_and(|m| m.eq_ignore_ascii_case("XOAUTH2"))
-                    && decoded == b"user=bob@example.test\x01auth=Bearer valid-oauth-token\x01\x01"
+                    && decoded == b"user=inbox@example.org\x01auth=Bearer valid-oauth-token\x01\x01"
                 {
                     let _ = write_half
                         .write_all(format!("{tag} OK AUTHENTICATE completed\r\n").as_bytes())
@@ -965,7 +965,7 @@ async fn handle_mock_conn(socket: tokio::net::TcpStream, state: Arc<Mutex<MockSt
                 let toks = tokenize_args(rest);
                 let mbox = toks.first().cloned().unwrap_or_else(|| "INBOX".into());
                 let _ = write_half
-                    .write_all(format!("* QUOTAROOT \"{mbox}\" \"#user/bob@example.test\"\r\n* QUOTA \"#user/bob@example.test\" (STORAGE 128 10240)\r\n{tag} OK GETQUOTAROOT completed\r\n").as_bytes())
+                    .write_all(format!("* QUOTAROOT \"{mbox}\" \"#user/inbox@example.org\"\r\n* QUOTA \"#user/inbox@example.org\" (STORAGE 128 10240)\r\n{tag} OK GETQUOTAROOT completed\r\n").as_bytes())
                     .await;
             }
             "LIST" => {
@@ -1385,7 +1385,7 @@ fn mock_account(port: u16) -> AccountConfig {
     AccountConfig::new("127.0.0.1", port)
         .with_encryption(Encryption::None)
         .with_unsafe_plaintext_auth(true)
-        .with_credentials("bob@example.test", "secret-pass")
+        .with_credentials("inbox@example.org", "secret-pass")
         .with_timeout(Duration::from_secs(5))
 }
 
@@ -1439,14 +1439,15 @@ async fn conformance_imap_sessions() {
     // 2. session-login-invalid-credentials
     {
         *state.lock().await = initial_mock_state();
-        let mut client = Client::new(mock_account(port).with_credentials("bob@example.test", "wrong-pass"));
+        let mut client = Client::new(mock_account(port).with_credentials("inbox@example.org", "wrong-pass"));
         assert!(matches!(client.connect().await, Err(ImapError::AuthFailed(_))));
     }
 
     // 3. session-xoauth2-success
     {
         *state.lock().await = initial_mock_state();
-        let mut client = Client::new(mock_account(port).with_oauth2("bob@example.test", "valid-oauth-token"));
+        let mut client =
+            Client::new(mock_account(port).with_oauth2("inbox@example.org", "valid-oauth-token"));
         client.connect().await.expect("xoauth2");
         assert!(client.is_connected().await);
         client.disconnect().await.expect("disconnect");
@@ -1455,7 +1456,7 @@ async fn conformance_imap_sessions() {
     // 4. session-xoauth2-failure
     {
         *state.lock().await = initial_mock_state();
-        let mut client = Client::new(mock_account(port).with_oauth2("bob@example.test", "expired-token"));
+        let mut client = Client::new(mock_account(port).with_oauth2("inbox@example.org", "expired-token"));
         assert!(matches!(client.connect().await, Err(ImapError::AuthFailed(_))));
     }
 
@@ -1475,13 +1476,13 @@ async fn conformance_imap_sessions() {
         assert_eq!(id_map.get("version").map(String::as_str), Some("1.0.0"));
 
         let q = client.quota().await.expect("quota");
-        assert_eq!(q.root, "#user/bob@example.test");
+        assert_eq!(q.root, "#user/inbox@example.org");
         assert_eq!(q.resources[0].name, "STORAGE");
         assert_eq!(q.resources[0].usage, 128);
         assert_eq!(q.resources[0].limit, 10240);
 
         let qr = client.quota_root("INBOX").await.expect("quota_root");
-        assert_eq!(qr.root, "#user/bob@example.test");
+        assert_eq!(qr.root, "#user/inbox@example.org");
         assert_eq!(qr.resources[0].limit, 10240);
         client.disconnect().await.expect("disconnect");
     }
@@ -1633,9 +1634,9 @@ async fn conformance_imap_sessions() {
             exp["unseen_count_after_fetch"].as_u64().unwrap()
         );
         let from_alice = client
-            .fetch_messages("INBOX", &client.query_builder().where_from("alice@example.test"))
+            .fetch_messages("INBOX", &client.query_builder().where_from("outbox@example.org"))
             .await
-            .expect("from alice");
+            .expect("from outbox");
         let alice_uids: Vec<u64> = from_alice.messages.iter().map(|m| u64::from(m.uid)).collect();
         assert_eq!(alice_uids, vec![101]);
 
@@ -1766,11 +1767,11 @@ async fn conformance_imap_sessions() {
         let exp = by_id["session-append-copy-move"];
         let mut client = Client::new(mock_account(port));
         client.connect().await.expect("connect");
-        let raw_new = b"From: Append Sender <append@example.test>\r\n\
-To: Bob Example <bob@example.test>\r\n\
+        let raw_new = b"From: Append Sender <append@example.org>\r\n\
+To: Inbox <inbox@example.org>\r\n\
 Subject: Appended Message\r\n\
 Date: Tue, 15 Dec 2026 13:00:00 +0000\r\n\
-Message-ID: <appended-1@example.test>\r\n\r\n\
+Message-ID: <appended-1@example.org>\r\n\r\n\
 Appended body line.\r\n";
         client
             .append_message(
@@ -1904,7 +1905,7 @@ Appended body line.\r\n";
             .peek_message_body("INBOX", 102, SequenceType::Uid)
             .await
             .expect("peek");
-        assert!(String::from_utf8_lossy(&peeked).contains("Thanks Alice"));
+        assert!(String::from_utf8_lossy(&peeked).contains("Thanks Outbox"));
         client.disconnect().await.expect("disconnect");
     }
 }

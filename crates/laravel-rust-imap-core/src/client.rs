@@ -258,6 +258,25 @@ impl Client {
     ///
     /// PHP equivalent: `Client::getFolders($hierarchical, $parent_folder, $soft_fail)`.
     pub async fn folders(&mut self, hierarchical: bool, parent_folder: Option<&str>) -> Result<Vec<Folder>> {
+        let mut remaining = self.account.limits.max_response_lines;
+        self.list_level(hierarchical, parent_folder, 0, &mut remaining)
+            .await
+    }
+
+    async fn list_level(
+        &mut self,
+        hierarchical: bool,
+        parent_folder: Option<&str>,
+        depth: usize,
+        remaining: &mut usize,
+    ) -> Result<Vec<Folder>> {
+        let max_depth = self.account.limits.max_bodystructure_depth.min(64);
+        if depth > max_depth {
+            return Err(ImapError::LimitExceeded {
+                limit: "max_bodystructure_depth",
+                max: max_depth,
+            });
+        }
         let delim = self.config.options.delimiter.clone();
         let pattern = match (parent_folder, hierarchical) {
             (Some(parent), true) => format!("{parent}%"),
@@ -266,12 +285,19 @@ impl Client {
             (None, false) => "*".to_owned(),
         };
         let raw_entries = self.protocol_mut().await?.list("", &pattern).await?;
+        *remaining = remaining
+            .checked_sub(raw_entries.len())
+            .ok_or(ImapError::LimitExceeded {
+                limit: "max_response_lines",
+                max: self.account.limits.max_response_lines,
+            })?;
         let mut out = Vec::with_capacity(raw_entries.len());
         for entry in raw_entries {
             let mut folder = Folder::from_list_entry(entry.path, entry.delimiter, &entry.flags, &delim);
             if hierarchical && folder.has_children {
                 let child_prefix = format!("{}{}", folder.path, folder.delimiter);
-                let children = Box::pin(self.folders(true, Some(&child_prefix))).await?;
+                let children =
+                    Box::pin(self.list_level(true, Some(&child_prefix), depth + 1, remaining)).await?;
                 folder.children = children;
             }
             out.push(folder);
@@ -853,7 +879,9 @@ impl Client {
                     result.messages.push(msg);
                 }
                 Err(err) => {
-                    if query.is_soft_fail() {
+                    if query.is_soft_fail()
+                        && !matches!(err, ImapError::LimitExceeded { .. } | ImapError::MimeError(_))
+                    {
                         result.errors.insert(id, err);
                     } else {
                         return Err(err);

@@ -72,7 +72,7 @@ fn read_authentication(env: &Env) -> Option<String> {
 /// use laravel_rust_imap::ImapConfig;
 ///
 /// let _builder = Application::configure().with_config(|config, _env| {
-///     config.section_mut::<ImapConfig>().host = "imap.example.test".to_owned();
+///     config.section_mut::<ImapConfig>().host = "imap.example.org".to_owned();
 /// });
 /// ```
 #[derive(Clone, Section)]

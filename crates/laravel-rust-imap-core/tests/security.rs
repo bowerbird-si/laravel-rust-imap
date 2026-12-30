@@ -188,7 +188,7 @@ async fn implicit_tls_verifies_cert_and_rejects_untrusted_by_default() {
     // 1. DefaultRoots MUST reject the self-signed synthetic CA certificate.
     let untrusted = AccountConfig::new("localhost", port)
         .with_encryption(Encryption::Ssl)
-        .with_credentials("bob@example.test", "secret-pass")
+        .with_credentials("inbox@example.org", "secret-pass")
         .with_timeout(Duration::from_secs(5));
     let mut client_default = Client::new(untrusted);
     assert!(matches!(
@@ -200,7 +200,7 @@ async fn implicit_tls_verifies_cert_and_rejects_untrusted_by_default() {
     let wrong_host = AccountConfig::new("127.0.0.1", port)
         .with_encryption(Encryption::Ssl)
         .with_custom_ca_roots(vec![ca_pem.clone()])
-        .with_credentials("bob@example.test", "secret-pass")
+        .with_credentials("inbox@example.org", "secret-pass")
         .with_timeout(Duration::from_secs(5));
     let mut client_mismatch = Client::new(wrong_host);
     assert!(matches!(
@@ -212,7 +212,7 @@ async fn implicit_tls_verifies_cert_and_rejects_untrusted_by_default() {
     let trusted = AccountConfig::new("localhost", port)
         .with_encryption(Encryption::Ssl)
         .with_custom_ca_roots(vec![ca_pem])
-        .with_credentials("bob@example.test", "secret-pass")
+        .with_credentials("inbox@example.org", "secret-pass")
         .with_timeout(Duration::from_secs(5));
     let mut client_ok = Client::new(trusted);
     client_ok.connect().await.expect("trusted TLS connect");
@@ -223,7 +223,7 @@ async fn implicit_tls_verifies_cert_and_rejects_untrusted_by_default() {
     let unsafe_opt_out = AccountConfig::new("127.0.0.1", port)
         .with_encryption(Encryption::Ssl)
         .with_unsafe_skip_cert_verification()
-        .with_credentials("bob@example.test", "secret-pass")
+        .with_credentials("inbox@example.org", "secret-pass")
         .with_timeout(Duration::from_secs(5));
     let mut client_unsafe = Client::new(unsafe_opt_out);
     client_unsafe.connect().await.expect("unsafe opt-out connect");
@@ -239,7 +239,7 @@ async fn starttls_upgrades_and_fails_closed_on_downgrade_or_injection() {
     let acct_ok = AccountConfig::new("localhost", port_ok)
         .with_encryption(Encryption::StartTls)
         .with_custom_ca_roots(vec![ca_pem.clone()])
-        .with_credentials("bob@example.test", "secret-pass")
+        .with_credentials("inbox@example.org", "secret-pass")
         .with_timeout(Duration::from_secs(5));
     let mut client = Client::new(acct_ok);
     client.connect().await.expect("starttls connect");
@@ -251,7 +251,7 @@ async fn starttls_upgrades_and_fails_closed_on_downgrade_or_injection() {
     let acct_reject = AccountConfig::new("localhost", port_reject)
         .with_encryption(Encryption::StartTls)
         .with_custom_ca_roots(vec![ca_pem.clone()])
-        .with_credentials("bob@example.test", "secret-pass")
+        .with_credentials("inbox@example.org", "secret-pass")
         .with_timeout(Duration::from_secs(5));
     let mut client_rej = Client::new(acct_reject);
     assert!(matches!(client_rej.connect().await, Err(ImapError::TlsError(_))));
@@ -261,7 +261,7 @@ async fn starttls_upgrades_and_fails_closed_on_downgrade_or_injection() {
     let acct_inj = AccountConfig::new("localhost", port_inj)
         .with_encryption(Encryption::StartTls)
         .with_custom_ca_roots(vec![ca_pem])
-        .with_credentials("bob@example.test", "secret-pass")
+        .with_credentials("inbox@example.org", "secret-pass")
         .with_timeout(Duration::from_secs(5));
     let mut client_inj = Client::new(acct_inj);
     assert!(matches!(client_inj.connect().await, Err(ImapError::TlsError(_))));
@@ -283,14 +283,14 @@ async fn plaintext_login_and_xoauth2_refused_without_explicit_opt_in() {
     // Default Encryption::None refuses LOGIN.
     let acct_login = AccountConfig::new("127.0.0.1", port)
         .with_encryption(Encryption::None)
-        .with_credentials("bob@example.test", "secret-pass");
+        .with_credentials("inbox@example.org", "secret-pass");
     let mut c1 = Client::new(acct_login);
     assert!(matches!(c1.connect().await, Err(ImapError::PlaintextAuthRefused)));
 
     // Default Encryption::None refuses XOAUTH2 too.
     let acct_oauth = AccountConfig::new("127.0.0.1", port)
         .with_encryption(Encryption::None)
-        .with_oauth2("bob@example.test", "token");
+        .with_oauth2("inbox@example.org", "token");
     let mut c2 = Client::new(acct_oauth);
     assert!(matches!(c2.connect().await, Err(ImapError::PlaintextAuthRefused)));
 
@@ -298,7 +298,7 @@ async fn plaintext_login_and_xoauth2_refused_without_explicit_opt_in() {
     let acct_disabled = AccountConfig::new("127.0.0.1", port)
         .with_encryption(Encryption::None)
         .with_unsafe_plaintext_auth(true)
-        .with_credentials("bob@example.test", "secret-pass");
+        .with_credentials("inbox@example.org", "secret-pass");
     let mut c3 = Client::new(acct_disabled);
     assert!(matches!(c3.connect().await, Err(ImapError::AuthFailed(_))));
 }
@@ -506,7 +506,7 @@ async fn peek_uses_body_peek_and_move_falls_back_when_move_unsupported() {
     ));
 
     // 3. move_message falls back to COPY + STORE +FLAGS.SILENT (\Deleted) + EXPUNGE.
-    let raw = "From: a@example.test\r\nSubject: Hi\r\nDate: Tue, 15 Dec 2026 10:00:00 +0000\r\n\r\nHi";
+    let raw = "From: a@example.org\r\nSubject: Hi\r\nDate: Tue, 15 Dec 2026 10:00:00 +0000\r\n\r\nHi";
     let mut msg = Message::from_str(raw, &Config::new(), &ProtocolLimits::default()).expect("msg");
     msg.uid = 1;
     client
@@ -531,8 +531,8 @@ async fn peek_uses_body_peek_and_move_falls_back_when_move_unsupported() {
 
 #[test]
 fn attachment_save_prevents_traversal_and_symlink_overwrite_and_bounds_streaming() {
-    let raw = "From: Alice Example <alice@example.test>\r\n\
-To: Bob Example <bob@example.test>\r\n\
+    let raw = "From: Outbox <outbox@example.org>\r\n\
+To: Inbox <inbox@example.org>\r\n\
 Subject: Traversal Test\r\n\
 Date: Tue, 15 Dec 2026 10:00:00 +0000\r\n\
 MIME-Version: 1.0\r\n\
@@ -587,9 +587,9 @@ c2FmZS1wYXlsb2Fk\r\n\
 
 #[test]
 fn credentials_redacted_in_debug_and_unsupported_protocols_rejected() {
-    let mut acct = AccountConfig::new("imap.example.test", 993)
-        .with_credentials("bob@example.test", "super-secret-password-999");
-    acct.proxy.socket = Some("tcp://proxy.example.test:3128".into());
+    let mut acct = AccountConfig::new("imap.example.org", 993)
+        .with_credentials("inbox@example.org", "super-secret-password-999");
+    acct.proxy.socket = Some("tcp://proxy.example.org:3128".into());
     acct.proxy.request_fulluri = false;
     acct.proxy.username = Some("proxy-user".into());
     acct.proxy.password = Some("proxy-secret-888".into());
@@ -599,7 +599,7 @@ fn credentials_redacted_in_debug_and_unsupported_protocols_rejected() {
     assert!(debug_str.contains("[REDACTED]"));
 
     for legacy in ["pop3", "nntp", "legacy-imap"] {
-        let mut legacy_acct = AccountConfig::new("imap.example.test", 993);
+        let mut legacy_acct = AccountConfig::new("imap.example.org", 993);
         legacy_acct.protocol = legacy.into();
         assert!(matches!(
             legacy_acct.validate(),
@@ -626,4 +626,67 @@ fn query_language_flagged_and_bodystructure_and_injection_guards() {
     let raw_bs = br#"("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" 10 1)"#;
     let bs = BodyStructure::parse_raw(raw_bs, &ProtocolLimits::default()).expect("bs");
     assert_eq!(bs.leaf_parts().len(), 1);
+}
+
+#[tokio::test]
+async fn account_presentation() {
+    use laravel_rust_imap_core::ImapProtocol;
+    const MARKER: &str = "synthetic-credential";
+    for oauth in [false, true] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("listen");
+        let account = AccountConfig::new("127.0.0.1", listener.local_addr().expect("address").port())
+            .with_encryption(Encryption::None)
+            .with_unsafe_plaintext_auth(true)
+            .with_credentials("inbox@example.org", MARKER);
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.expect("accept");
+            stream.write_all(b"* OK ready\r\n").await.expect("greeting");
+            let mut reader = BufReader::new(stream);
+            let mut request = String::new();
+            reader.read_line(&mut request).await.expect("request");
+            let tag = request.split_whitespace().next().expect("tag");
+            reader
+                .get_mut()
+                .write_all(format!("{tag} NO [{MARKER}] {MARKER}\r\n").as_bytes())
+                .await
+                .expect("reply");
+        });
+        let mut protocol = ImapProtocol::connect(&account, false, true)
+            .await
+            .expect("connect");
+        let result = if oauth {
+            protocol.authenticate_xoauth2(&account.username, MARKER).await
+        } else {
+            protocol.login(&account.username, MARKER).await
+        };
+        let err = result.expect_err("rejected");
+        assert!(matches!(err, ImapError::AuthFailed(_)));
+        assert!(!format!("{account:?} {protocol:?} {err:?} {err}").contains(MARKER));
+        server.await.expect("server");
+    }
+}
+
+#[test]
+fn merged_account_summary() {
+    let c = Config::from_merged_json(&serde_json::json!({
+        "accounts": {"default": {"password": "synthetic-credential",
+            "proxy": {"password": "synthetic-credential"}}}
+    }))
+    .expect("configuration");
+    assert!(!format!("{c:#?}").contains("synthetic-credential"));
+}
+
+#[test]
+fn multipart_options() {
+    let raw = "Content-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nbody\r\n--x\r\nContent-Type: text/html\r\n\r\nhtml\r\n--x--\r\n";
+    let config = Config::new();
+    let limits = ProtocolLimits::new().with_max_bodystructure_parts(1);
+    assert!(Message::from_str(raw, &config, &limits).is_err());
+    let limits = ProtocolLimits::new().with_max_body_bytes(usize::MAX);
+    assert_eq!(
+        Message::from_str(raw, &config, &limits)
+            .expect("message")
+            .text_body(),
+        "body"
+    );
 }

@@ -7,14 +7,14 @@ Install `laravel-rust-imap`, register `ImapServiceProvider` on your Laravel for 
 Add `laravel-rust-imap` to your `Cargo.toml` (or `laravel-rust-imap-core` if you want the framework-free IMAP client without Laravel):
 
 ```shellscript
-cargo add --git https://github.com/bowerbird-si/laravel-rust-imap laravel-rust-imap
+cargo add laravel-rust-imap@0.1
 ```
 
-Or add the git dependency directly in `Cargo.toml`:
+Or add the dependency directly in `Cargo.toml`:
 
 ```toml
 [dependencies]
-laravel-rust-imap = { git = "https://github.com/bowerbird-si/laravel-rust-imap" }
+laravel-rust-imap = "0.1"
 ```
 
 ## Quick start
@@ -36,7 +36,7 @@ fn main() -> Result<(), ImapError> {
     // Build an injection-safe IMAP SEARCH query.
     let query = WhereQuery::from_config(&Config::new())
         .where_unseen()
-        .where_from("example.test")
+        .where_from("example.org")
         .where_since("2026-12-01");
     println!("IMAP query: {}", query.compile_preview()?);
 
@@ -67,13 +67,13 @@ async fn resolve_clients() -> laravel::Result<()> {
         })
         .with_config(|config, _env| {
             let imap = config.section_mut::<ImapConfig>();
-            imap.host = "imap.example.test".to_owned();
+            imap.host = "imap.example.org".to_owned();
             imap.port = 993;
             imap.encryption = "ssl".to_owned();
             imap.username = "imap-user".to_owned();
             imap.add_account(
                 "billing",
-                AccountConfig::new("billing.example.test", 143)
+                AccountConfig::new("billing.example.org", 143)
                     .with_encryption(Encryption::StartTls)
                     .with_credentials("billing-user", "app-password"),
             );

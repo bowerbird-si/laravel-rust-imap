@@ -16,11 +16,11 @@
 //!
 //! let query = WhereQuery::from_config(&Config::new())
 //!     .where_unseen()
-//!     .where_from("alice@example.test")
+//!     .where_from("outbox@example.org")
 //!     .where_since("2026-12-01");
 //! assert_eq!(
 //!     query.compile_preview()?,
-//!     r#"UNSEEN FROM "alice@example.test" SINCE "01-Dec-2026""#
+//!     r#"UNSEEN FROM "outbox@example.org" SINCE "01-Dec-2026""#
 //! );
 //! # Ok::<(), laravel_rust_imap::ImapError>(())
 //! ```

@@ -547,7 +547,7 @@ impl AccountConfig {
 }
 
 /// Top-level IMAP configuration matching `Webklex\PHPIMAP\Config`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Config {
     /// Search date format string (PHP default: `"d-M-Y"`).
@@ -567,6 +567,15 @@ pub struct Config {
     pub flags: Option<Vec<String>>,
     /// Raw JSON representation for dot-notation `get`/`set`/`has` parity.
     raw: JsonValue,
+}
+
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Config")
+            .field("default_account", &self.default_account)
+            .field("accounts", &self.accounts.keys())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for Config {

@@ -33,7 +33,7 @@ source = "self"
 
 [parity]
 level = "full"
-verified = 2026-12-15
+verified = 2026-12-30
 
 # ---------------------------------------------------------------------------
 # Configuration & ClientManager
@@ -52,7 +52,8 @@ tests = [
 [[ability]]
 id = "config.merge_and_access"
 upstream = "Config::make(), dot-notation get/set/has/all/clear, default account inheritance, sequential array replacement, getClientConfig()"
-status = "covered"
+status = "diverged"
+reason = "Rust keeps the input JSON separate from typed settings. Read and edit raw keys with get_raw and set_raw. Use typed fields for runtime changes and Config::new() to restore defaults."
 core = true
 tests = [
   "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_config_defaults",

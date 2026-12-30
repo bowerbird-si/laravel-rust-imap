@@ -14,7 +14,7 @@ $client->connect();
 $folder = $client->getFolder('INBOX');
 $messages = $folder->messages()
     ->unseen()
-    ->from('example.test')
+    ->from('example.org')
     ->since('2026-12-01')
     ->leaveUnread()
     ->limit(25, 1)
@@ -36,7 +36,7 @@ async fn fetch_unseen(app: &Application) -> Result<(), ImapError> {
     let query = client
         .query_builder()
         .unseen()
-        .from("example.test")
+        .from("example.org")
         .where_since("2026-12-01")
         .leave_unread()
         .limit(25, 1);
@@ -89,3 +89,18 @@ Every `diverged` row in [`parity.toml`](../parity.toml) is intentional:
 5. **Valid `where_language` and zero-arg `where_flagged` (`query.where_language_and_flagged`):** `where_language("en-US")` emits `HEADER Content-Language "en-US"` and `where_flagged()` emits `FLAGGED` without an extraneous argument.
 6. **True non-mutating `peek_message_body` (`message.peek_uses_body_peek`):** Uses RFC 3501 `BODY.PEEK[TEXT]` so `\Seen` is never set on the server.
 7. **Deduplicated spoofing detection (`header.spoofing_detection`):** Normalizes and deduplicates sender addresses across `From`, `Reply-To`, `Return-Path`, `Sender`, and `Envelope-From` so matching addresses do not trigger false positives.
+
+## Interpreting messages and searches
+
+- Use CRLF or LF between message lines. A bare CR does not separate headers from
+  the body. The client leaves the body empty when it cannot find the separator.
+  PHP may return part of the header block as body text in that case.
+- A search preview shows escaped quotes and backslashes. Non-ASCII and multiline
+  strings appear as a byte count in braces. The client sends the value as an IMAP
+  literal after the server asks for it. PHP shows the original value in quotes.
+- During APPEND, an unsolicited mailbox update can arrive before the continuation.
+  The client waits for the continuation before sending the message.
+- Choose a fresh file name for each attachment. Saving to an existing path returns
+  an error so two attachments with the same name can both be retained.
+- Rust text bodies use the Unicode replacement character for invalid UTF-8.
+  PHP strings can retain those bytes. Use the raw message when exact bytes matter.

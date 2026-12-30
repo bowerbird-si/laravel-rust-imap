@@ -901,12 +901,12 @@ mod tests {
     fn builds_safe_search_and_prevents_injection() {
         let q = WhereQuery::new()
             .where_unseen()
-            .where_from("alice\" \r\nA2 LOGOUT")
+            .where_from("outbox\" \r\nA2 LOGOUT")
             .where_since("2026-12-01");
         let args = q.compile_wire_args().expect("compile");
         assert_eq!(args[0], EncodedArg::Atom("UNSEEN".into()));
         assert_eq!(args[1], EncodedArg::Atom("FROM".into()));
-        assert_eq!(args[2], EncodedArg::Literal(b"alice\" \r\nA2 LOGOUT".to_vec()));
+        assert_eq!(args[2], EncodedArg::Literal(b"outbox\" \r\nA2 LOGOUT".to_vec()));
         assert_eq!(args[3], EncodedArg::Atom("SINCE".into()));
         assert_eq!(args[4], EncodedArg::Quoted("\"01-Dec-2026\"".into()));
     }

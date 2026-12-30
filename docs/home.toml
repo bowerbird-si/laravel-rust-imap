@@ -1,6 +1,6 @@
 tagline = "Rust port of webklex/laravel-imap: async RFC 3501 IMAP4rev1 client, search builder, MIME attachments, and IDLE support."
 lead = "Connects over verified TLS 1.2/1.3 or fail-closed STARTTLS, queries mailboxes with an injection-safe search builder, parses bounded BODYSTRUCTURE and MIME attachments, monitors folders with RFC 2177 IDLE, and integrates with Laravel for Rust via ImapServiceProvider and typed events. Verified against 123 PHP 8.5 fixtures."
-install = "cargo add --git https://github.com/bowerbird-si/laravel-rust-imap laravel-rust-imap"
+install = "cargo add laravel-rust-imap@0.1"
 
 [[feature]]
 title = "Verified TLS and STARTTLS"
@@ -36,7 +36,7 @@ use laravel_rust_imap::{Config, ImapError, WhereQuery};
 fn build_inbox_query() -> Result<String, ImapError> {
     let query = WhereQuery::from_config(&Config::new())
         .where_unseen()
-        .where_from("example.test")
+        .where_from("example.org")
         .where_since("2026-12-01")
         .leave_unread()
         .fetch_order_desc()
@@ -60,10 +60,10 @@ async fn resolve_billing() -> laravel::Result<()> {
         })
         .with_config(|config, _env| {
             let imap = config.section_mut::<ImapConfig>();
-            imap.host = "imap.example.test".to_owned();
+            imap.host = "imap.example.org".to_owned();
             imap.add_account(
                 "billing",
-                AccountConfig::new("billing.example.test", 143)
+                AccountConfig::new("billing.example.org", 143)
                     .with_encryption(Encryption::StartTls)
                     .with_credentials("billing-user", "app-password"),
             );

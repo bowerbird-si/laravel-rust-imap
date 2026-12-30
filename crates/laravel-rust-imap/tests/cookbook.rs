@@ -18,7 +18,7 @@ use tokio::net::TcpListener;
 fn cookbook_query_and_bodystructure_and_archive_attachments() -> Result<(), ImapError> {
     let query = WhereQuery::from_config(&Config::new())
         .where_unseen()
-        .where_from("alice@example.test")
+        .where_from("outbox@example.org")
         .where_subject("Quarterly Report")
         .where_since("2026-12-01")
         .leave_unread()
@@ -35,8 +35,8 @@ fn cookbook_query_and_bodystructure_and_archive_attachments() -> Result<(), Imap
     assert_eq!(leaves[1].section, "2");
     assert_eq!(leaves[1].media_subtype, "pdf");
 
-    let raw_eml = "From: Alice Example <alice@example.test>\r\n\
-To: Bob Example <bob@example.test>\r\n\
+    let raw_eml = "From: Outbox <outbox@example.org>\r\n\
+To: Inbox <inbox@example.org>\r\n\
 Subject: Report\r\n\
 Date: Tue, 15 Dec 2026 10:00:00 +0000\r\n\
 MIME-Version: 1.0\r\n\
@@ -71,18 +71,18 @@ async fn cookbook_resolve_accounts_and_idle_and_streaming() {
         })
         .with_config(|config, _env| {
             let imap = config.section_mut::<ImapConfig>();
-            imap.host = "imap.example.test".to_owned();
+            imap.host = "imap.example.org".to_owned();
             imap.add_account(
                 "billing",
-                AccountConfig::new("billing.example.test", 143)
+                AccountConfig::new("billing.example.org", 143)
                     .with_encryption(Encryption::StartTls)
-                    .with_credentials("billing@example.test", "app-password"),
+                    .with_credentials("billing@example.org", "app-password"),
             );
         })
         .create();
     app.boot().await.expect("boot");
     let billing = Imap::account(&app, Some("billing")).await.expect("billing");
-    assert_eq!(billing.account_config().host, "billing.example.test");
+    assert_eq!(billing.account_config().host, "billing.example.org");
 
     // In-process mock server exercising BODYSTRUCTURE + streaming + IDLE cookbook recipes.
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
@@ -132,7 +132,7 @@ async fn cookbook_resolve_accounts_and_idle_and_streaming() {
                             let _ = w.write_all(format!("{tag} OK IDLE done\r\n").as_bytes()).await;
                         }
                         "FETCH" => {
-                            let hdr = "From: Notice <notice@example.test>\r\nSubject: Cookbook Idle\r\nDate: Tue, 15 Dec 2026 12:00:00 +0000\r\n\r\n";
+                            let hdr = "From: Notice <notice@example.org>\r\nSubject: Cookbook Idle\r\nDate: Tue, 15 Dec 2026 12:00:00 +0000\r\n\r\n";
                             let body = "Arrived.";
                             let _ = w
                                 .write_all(
@@ -165,7 +165,7 @@ async fn cookbook_resolve_accounts_and_idle_and_streaming() {
     let acct = AccountConfig::new("127.0.0.1", port)
         .with_encryption(Encryption::None)
         .with_unsafe_plaintext_auth(true)
-        .with_credentials("bob@example.test", "secret");
+        .with_credentials("inbox@example.org", "secret");
     let mut client = Client::new(acct.clone());
     client.connect().await.expect("connect");
     let structure = client

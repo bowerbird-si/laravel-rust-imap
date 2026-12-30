@@ -126,6 +126,15 @@ pub fn encode_imap_literal(bytes: &[u8]) -> Result<EncodedArg> {
 /// caller must read a server continuation response (`+ ...`) before writing the next chunk.
 pub fn build_command_chunks(tag: &str, command: &str, args: &[EncodedArg]) -> Result<Vec<Vec<u8>>> {
     validate_atom(tag)?;
+    let has_break = |s: &str| s.contains(['\0', '\r', '\n']);
+    if has_break(command)
+        || args.iter().any(|arg| match arg {
+            EncodedArg::Atom(value) | EncodedArg::Quoted(value) => has_break(value),
+            EncodedArg::Literal(_) => false,
+        })
+    {
+        return Err(ImapError::CommandInjection("invalid command framing".into()));
+    }
     let mut chunks: Vec<Vec<u8>> = Vec::new();
     let mut current: Vec<u8> = Vec::new();
     current.extend_from_slice(tag.as_bytes());
@@ -363,10 +372,10 @@ pub async fn read_raw_frame<R: AsyncBufRead + Unpin>(
             break;
         };
         literal_count += 1;
-        if literal_count > 1024 {
+        if literal_count > limits.max_response_lines.min(1024) {
             return Err(ImapError::LimitExceeded {
                 limit: "max_response_lines",
-                max: 1024,
+                max: limits.max_response_lines.min(1024),
             });
         }
         if lit_len > limits.max_literal_bytes {
@@ -377,14 +386,23 @@ pub async fn read_raw_frame<R: AsyncBufRead + Unpin>(
         }
         consume_budget(remaining_response_bytes, lit_len, limits.max_response_bytes)?;
 
-        let mut data = vec![0u8; lit_len];
-        reader.read_exact(&mut data).await.map_err(|e| {
-            if e.kind() == std::io::ErrorKind::UnexpectedEof {
-                ImapError::BadResponse("unexpected EOF while reading IMAP literal".into())
-            } else {
-                ImapError::Io(e)
-            }
-        })?;
+        let mut data = Vec::new();
+        reader
+            .take(lit_len as u64)
+            .read_to_end(&mut data)
+            .await
+            .map_err(|e| {
+                if e.kind() == std::io::ErrorKind::UnexpectedEof {
+                    ImapError::BadResponse("unexpected EOF while reading IMAP literal".into())
+                } else {
+                    ImapError::Io(e)
+                }
+            })?;
+        if data.len() != lit_len {
+            return Err(ImapError::BadResponse(
+                "unexpected EOF while reading IMAP literal".into(),
+            ));
+        }
         literals.push(data);
 
         let next_seg = read_bounded_line(reader, limits.max_line_bytes)
@@ -485,6 +503,12 @@ pub fn parse_raw_response_bytes(bytes: &[u8], limits: &ProtocolLimits) -> Result
         segments.push(line_slice.to_vec());
 
         if let Some(lit_len) = trailing_literal_len(line_slice)? {
+            if literals.len() >= limits.max_response_lines.min(1024) {
+                return Err(ImapError::LimitExceeded {
+                    limit: "max_response_lines",
+                    max: limits.max_response_lines.min(1024),
+                });
+            }
             if lit_len > limits.max_literal_bytes {
                 return Err(ImapError::LimitExceeded {
                     limit: "max_literal_bytes",
@@ -538,6 +562,7 @@ pub fn parse_frame_tokens(
     start_offset: usize,
     max_paren_depth: usize,
 ) -> Result<Vec<ImapValue>> {
+    let max_paren_depth = max_paren_depth.min(128);
     let mut stack: Vec<Vec<ImapValue>> = vec![Vec::new()];
 
     for (seg_idx, seg) in frame.segments.iter().enumerate() {
@@ -688,13 +713,13 @@ mod tests {
             "A0001",
             "LOGIN",
             &[
-                encode_imap_string("user@example.test").expect("u"),
+                encode_imap_string("user@example.org").expect("u"),
                 encode_imap_string("pass\r\nA2 LOGOUT").expect("p"),
             ],
         )
         .expect("chunks");
         assert_eq!(chunks.len(), 2);
-        assert_eq!(chunks[0], b"A0001 LOGIN \"user@example.test\" {15}\r\n".to_vec());
+        assert_eq!(chunks[0], b"A0001 LOGIN \"user@example.org\" {15}\r\n".to_vec());
         assert_eq!(chunks[1], b"pass\r\nA2 LOGOUT\r\n".to_vec());
     }
 
@@ -719,5 +744,23 @@ mod tests {
                 ..
             })
         ));
+    }
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::*;
+
+    #[test]
+    fn command_arguments() {
+        for arg in [
+            EncodedArg::Atom("ALL\r\nB NOOP".into()),
+            EncodedArg::Quoted("\"x\ny\"".into()),
+        ] {
+            assert!(matches!(
+                build_command_chunks("A", "SEARCH", &[arg]),
+                Err(ImapError::CommandInjection(_))
+            ));
+        }
     }
 }

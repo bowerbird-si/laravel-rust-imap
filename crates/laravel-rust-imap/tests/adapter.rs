@@ -1,4 +1,4 @@
-//! Integration tests for the Laravel for Rust 0.3 adapter (`ImapServiceProvider`,
+//! Integration tests for the Laravel for Rust 0.7 adapter (`ImapServiceProvider`,
 //! `ImapConfig`, `Imap` facade, `ImapEventBus` + 10 events, and `ImapIdleCommand`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -24,16 +24,16 @@ async fn service_provider_registers_manager_and_facade_resolves_accounts() {
         })
         .with_config(|config, _env| {
             let section = config.section_mut::<ImapConfig>();
-            section.host = "imap.example.test".into();
+            section.host = "imap.example.org".into();
             section.port = 993;
             section.encryption = "ssl".into();
-            section.username = "alice@example.test".into();
+            section.username = "outbox@example.org".into();
             section.password = "super-secret-password".into();
             section.add_account(
                 "billing",
-                AccountConfig::new("billing.example.test", 143)
+                AccountConfig::new("billing.example.org", 143)
                     .with_encryption(Encryption::StartTls)
-                    .with_credentials("billing@example.test", "billing-secret"),
+                    .with_credentials("billing@example.org", "billing-secret"),
             );
         })
         .create();
@@ -47,7 +47,7 @@ async fn service_provider_registers_manager_and_facade_resolves_accounts() {
 
     // Facade resolves default, named, and ad-hoc accounts.
     let default_client = Imap::client(&app).await.expect("default client");
-    assert_eq!(default_client.account_config().host, "imap.example.test");
+    assert_eq!(default_client.account_config().host, "imap.example.org");
     assert_eq!(default_client.account_config().port, 993);
     assert_eq!(
         default_client.account_config().tls_verification,
@@ -55,23 +55,23 @@ async fn service_provider_registers_manager_and_facade_resolves_accounts() {
     );
 
     let billing = Imap::account(&app, Some("billing")).await.expect("billing");
-    assert_eq!(billing.account_config().host, "billing.example.test");
+    assert_eq!(billing.account_config().host, "billing.example.org");
     assert_eq!(billing.account_config().encryption, Encryption::StartTls);
 
-    let adhoc = Imap::make(&app, AccountConfig::new("adhoc.example.test", 993)).await;
-    assert_eq!(adhoc.account_config().host, "adhoc.example.test");
+    let adhoc = Imap::make(&app, AccountConfig::new("adhoc.example.org", 993)).await;
+    assert_eq!(adhoc.account_config().host, "adhoc.example.org");
 }
 
 #[tokio::test]
 async fn config_env_vars_populate_imap_config_and_map_to_core() {
     let app = Application::configure()
         .with_env("IMAP_DEFAULT_ACCOUNT", "primary")
-        .with_env("IMAP_HOST", "mail.example.test")
+        .with_env("IMAP_HOST", "mail.example.org")
         .with_env("IMAP_PORT", "143")
         .with_env("IMAP_PROTOCOL", "imap4rev1")
         .with_env("IMAP_ENCRYPTION", "starttls")
         .with_env("IMAP_VALIDATE_CERT", "true")
-        .with_env("IMAP_USERNAME", "bob@example.test")
+        .with_env("IMAP_USERNAME", "inbox@example.org")
         .with_env("IMAP_PASSWORD", "oauth-bearer-token")
         .with_env("IMAP_AUTHENTICATION", "oauth")
         .with_env("IMAP_TIMEOUT", "45")
@@ -83,19 +83,19 @@ async fn config_env_vars_populate_imap_config_and_map_to_core() {
 
     let imap_cfg = app.config().section::<ImapConfig>();
     assert_eq!(imap_cfg.default_account, "primary");
-    assert_eq!(imap_cfg.host, "mail.example.test");
+    assert_eq!(imap_cfg.host, "mail.example.org");
     assert_eq!(imap_cfg.port, 143);
     assert_eq!(imap_cfg.protocol, "imap4rev1");
     assert_eq!(imap_cfg.encryption, "starttls");
     assert!(imap_cfg.validate_cert);
-    assert_eq!(imap_cfg.username, "bob@example.test");
+    assert_eq!(imap_cfg.username, "inbox@example.org");
     assert_eq!(imap_cfg.authentication.as_deref(), Some("oauth"));
     assert_eq!(imap_cfg.timeout_secs, 45);
 
     let core = imap_cfg.to_core_config().expect("core config");
     assert_eq!(core.default_account_name(), "primary");
     let acct = core.account_config(None).expect("primary acct");
-    assert_eq!(acct.host, "mail.example.test");
+    assert_eq!(acct.host, "mail.example.org");
     assert_eq!(acct.encryption, Encryption::StartTls);
     assert_eq!(acct.authentication, Authentication::OAuth2);
     assert_eq!(acct.tls_verification, TlsVerification::DefaultRoots);
@@ -155,7 +155,7 @@ fn event_bus_dispatches_all_ten_laravel_imap_events() {
     });
 
     let msg = Message::from_str(
-        "From: a@example.test\r\nSubject: Event Test\r\nDate: Tue, 15 Dec 2026 10:00:00 +0000\r\n\r\nHi",
+        "From: a@example.org\r\nSubject: Event Test\r\nDate: Tue, 15 Dec 2026 10:00:00 +0000\r\n\r\nHi",
         &laravel_rust_imap::Config::new(),
         &ProtocolLimits::default(),
     )
@@ -251,7 +251,7 @@ async fn idle_command_receives_new_message_and_dispatches_event() {
                             .await;
                     }
                     "FETCH" => {
-                        let hdr = "From: Idle Bot <bot@example.test>\r\nSubject: Idle Alert\r\nDate: Tue, 15 Dec 2026 12:00:00 +0000\r\n\r\n";
+                        let hdr = "From: Idle Bot <bot@example.org>\r\nSubject: Idle Alert\r\nDate: Tue, 15 Dec 2026 12:00:00 +0000\r\n\r\n";
                         let body = "New message arrived.";
                         let resp = format!(
                             "* 1 FETCH (UID 10 RFC822.SIZE 99 FLAGS (\\Recent) BODY.PEEK[HEADER] {{{}}}\r\n{hdr} BODY.PEEK[TEXT] {{{}}}\r\n{body})\r\n{tag} OK FETCH\r\n",
@@ -290,7 +290,7 @@ async fn idle_command_receives_new_message_and_dispatches_event() {
         AccountConfig::new("127.0.0.1", port)
             .with_encryption(Encryption::None)
             .with_unsafe_plaintext_auth(true)
-            .with_credentials("bob@example.test", "secret"),
+            .with_credentials("inbox@example.org", "secret"),
     );
     let mut manager = ClientManager::new(cfg);
     manager.set_event_listener(bus.as_core_listener());

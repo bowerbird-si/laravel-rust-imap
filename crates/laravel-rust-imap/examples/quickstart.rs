@@ -13,7 +13,7 @@ fn main() -> Result<(), ImapError> {
     // Build an injection-safe IMAP SEARCH query.
     let query = WhereQuery::from_config(&Config::new())
         .where_unseen()
-        .where_from("example.test")
+        .where_from("example.org")
         .where_since("2026-12-01");
     println!("IMAP query: {}", query.compile_preview()?);
 

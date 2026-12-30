@@ -2,8 +2,8 @@
 # `kit upgrade` updates [kit]; the rest is yours. Reference: the kit's README.
 
 [kit]
-version = "0.3.24"
-commit = "9f341458eac10a9f8cda5a7d7efe4f4950c8a3a0"
+version = "0.3.32"
+commit = "01971d3af8faa5b8640f001c40e07d41840d1799"
 
 [package]
 name = "laravel-rust-imap"
@@ -11,7 +11,7 @@ slug = "imap"
 language = "rust"
 kind = "port"
 description = "Rust port of webklex/laravel-imap: RFC 3501 IMAP4rev1 mailbox client, search builder, MIME attachments, and IDLE support."
-status = "pre-release"          # pre-release until the first release, then alpha | beta | stable
+status = "alpha"          # pre-release until the first release, then alpha | beta | stable
 laravel = true
 maintenance = "active"          # active | maintenance | unmaintained
 security_sensitive = true

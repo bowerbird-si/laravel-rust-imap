@@ -544,8 +544,7 @@ impl Attachment {
 
         let mut file = std::fs::OpenOptions::new()
             .write(true)
-            .create(true)
-            .truncate(true)
+            .create_new(true)
             .open(&dest)?;
         file.write_all(&self.content)?;
         file.flush()?;
@@ -640,7 +639,11 @@ impl Message {
                 max: max_total,
             });
         }
-        let bytes = std::fs::read(path)?;
+        use std::io::Read;
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)?
+            .take(max_total.saturating_add(1) as u64)
+            .read_to_end(&mut bytes)?;
         Self::from_bytes(&bytes, config, limits)
     }
 
@@ -888,8 +891,7 @@ impl Message {
         }
         let mut file = std::fs::OpenOptions::new()
             .write(true)
-            .create(true)
-            .truncate(true)
+            .create_new(true)
             .open(path)?;
         file.write_all(self.header.raw.trim_end_matches(['\r', '\n']).as_bytes())?;
         file.write_all(b"\r\n\r\n")?;
@@ -1065,11 +1067,12 @@ fn percent_decode(s: &str) -> Vec<u8> {
 fn build_mime_parser(limits: &ProtocolLimits) -> MailMimeParser {
     let mut mime_limits = ParserLimits::default();
     mime_limits.max_input_bytes = limits.max_headers_bytes.saturating_add(limits.max_body_bytes);
-    mime_limits.max_part_depth = limits.max_bodystructure_depth;
+    mime_limits.max_part_depth = limits.max_bodystructure_depth.min(64);
     mime_limits.max_part_count = limits.max_bodystructure_parts;
     mime_limits.max_decoded_part_bytes = limits.max_body_bytes.max(limits.max_attachment_bytes);
     mime_limits.max_total_decoded_bytes = limits.max_body_bytes.saturating_add(limits.max_attachment_bytes);
     let mut cfg = ParserConfig::default();
+    cfg.strict_limits = true;
     cfg.limits = mime_limits;
     MailMimeParser::with_config(cfg)
 }
@@ -1234,16 +1237,16 @@ mod tests {
 
     #[test]
     fn spoofing_dedup_does_not_false_positive_on_matching_addresses() {
-        let raw = "From: Alice Example <alice@example.test>\r\n\
-                   Return-Path: <alice@example.test>\r\n\
+        let raw = "From: Outbox <outbox@example.org>\r\n\
+                   Return-Path: <outbox@example.org>\r\n\
                    Subject: Hello\r\n\
                    Date: Tue, 15 Dec 2026 10:00:00 +0000\r\n\r\nHi";
         let cfg = Config::default();
         let msg = Message::from_str(raw, &cfg, &ProtocolLimits::default()).expect("parse");
         assert!(!msg.header.spoofed);
 
-        let spoofed_raw = "From: Alice Example <alice@example.test>\r\n\
-                           Return-Path: <other@example.test>\r\n\
+        let spoofed_raw = "From: Outbox <outbox@example.org>\r\n\
+                           Return-Path: <other@example.org>\r\n\
                            Subject: Hello\r\n\
                            Date: Tue, 15 Dec 2026 10:00:00 +0000\r\n\r\nHi";
         let msg2 = Message::from_str(spoofed_raw, &cfg, &ProtocolLimits::default()).expect("parse");

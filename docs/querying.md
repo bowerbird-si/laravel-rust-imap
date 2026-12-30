@@ -12,7 +12,7 @@ use laravel_rust_imap::{Config, ImapError, WhereQuery};
 fn build_query() -> Result<(), ImapError> {
     let query = WhereQuery::from_config(&Config::new())
         .where_unseen()
-        .where_from("example.test")
+        .where_from("example.org")
         .where_subject("Quarterly Report")
         .where_since("2026-12-01")
         .leave_unread()
