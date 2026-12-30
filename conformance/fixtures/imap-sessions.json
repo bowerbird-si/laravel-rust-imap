@@ -44,7 +44,7 @@
             "quota": [
                 [
                     "QUOTA",
-                    "#user/bob@example.test",
+                    "#user/inbox@example.org",
                     [
                         "STORAGE",
                         "128",
@@ -61,11 +61,11 @@
                 [
                     "QUOTAROOT",
                     "INBOX",
-                    "#user/bob@example.test"
+                    "#user/inbox@example.org"
                 ],
                 [
                     "QUOTA",
-                    "#user/bob@example.test",
+                    "#user/inbox@example.org",
                     [
                         "STORAGE",
                         "128",
@@ -294,22 +294,22 @@
                     "uid": 101,
                     "msgn": 1,
                     "subject": "Quarterly Report Café",
-                    "from": "Alice Example <alice@example.test>",
+                    "from": "Outbox <outbox@example.org>",
                     "flags": [
                         "Seen"
                     ],
-                    "text_body": "Hello Bob, here is the quarterly report.",
+                    "text_body": "Hello Inbox, here is the quarterly report.",
                     "has_html": true
                 },
                 {
                     "uid": 102,
                     "msgn": 2,
                     "subject": "Re: Quarterly Report",
-                    "from": "Carol Example <carol@example.test>",
+                    "from": "Archive <archive@example.org>",
                     "flags": [
                         "Recent"
                     ],
-                    "text_body": "Thanks Alice, looks good to me.",
+                    "text_body": "Thanks Outbox, looks good to me.",
                     "has_html": false
                 }
             ]
@@ -335,11 +335,11 @@
             "overview": {
                 "101": {
                     "subject": "Quarterly Report Café",
-                    "message_id": "msg-1@example.test"
+                    "message_id": "msg-1@example.org"
                 },
                 "102": {
                     "subject": "Re: Quarterly Report",
-                    "message_id": "msg-2@example.test"
+                    "message_id": "msg-2@example.org"
                 }
             }
         },
@@ -377,7 +377,7 @@
             "received": {
                 "msgn": 3,
                 "subject": "New Idle Arrival",
-                "from": "Idle Sender <idle@example.test>",
+                "from": "Idle Sender <idle@example.org>",
                 "text_body": "Arrived during IMAP IDLE."
             }
         },
@@ -385,8 +385,8 @@
             "id": "session-message-thread",
             "thread_count": 2,
             "message_ids": [
-                "msg-1@example.test",
-                "msg-2@example.test"
+                "msg-1@example.org",
+                "msg-2@example.org"
             ]
         }
     ]

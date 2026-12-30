@@ -29,8 +29,8 @@
       "input": {
         "accounts": {
           "support": {
-            "host": "mail.example.test",
-            "username": "support@example.test"
+            "host": "mail.example.org",
+            "username": "support@example.org"
           }
         }
       },
@@ -43,7 +43,7 @@
         "default": false,
         "accounts": {
           "isolated": {
-            "host": "isolated.example.test",
+            "host": "isolated.example.org",
             "port": 1993
           }
         }
@@ -65,10 +65,10 @@
       "id": "cfg-manager-make-and-account",
       "kind": "client_manager",
       "accounts": {
-        "default": { "host": "imap.example.test", "port": 993, "username": "alice@example.test" },
-        "billing": { "host": "billing.example.test", "port": 143, "encryption": "starttls", "username": "billing@example.test" }
+        "default": { "host": "imap.example.org", "port": 993, "username": "outbox@example.org" },
+        "billing": { "host": "billing.example.org", "port": 143, "encryption": "starttls", "username": "billing@example.org" }
       },
-      "adhoc": { "host": "adhoc.example.test", "port": 993, "username": "adhoc@example.test" }
+      "adhoc": { "host": "adhoc.example.org", "port": 993, "username": "adhoc@example.org" }
     }
   ]
 }

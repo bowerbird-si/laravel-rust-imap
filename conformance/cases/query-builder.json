@@ -14,10 +14,10 @@
     { "id": "query-new", "ops": [["whereNew"]] },
     { "id": "query-unflagged", "ops": [["whereUnflagged"]] },
     { "id": "query-flagged-raw", "ops": [["where", "FLAGGED"]] },
-    { "id": "query-from", "ops": [["whereFrom", "alice@example.test"]] },
-    { "id": "query-to", "ops": [["whereTo", "bob@example.test"]] },
-    { "id": "query-cc", "ops": [["whereCc", "carol@example.test"]] },
-    { "id": "query-bcc", "ops": [["whereBcc", "audit@example.test"]] },
+    { "id": "query-from", "ops": [["whereFrom", "outbox@example.org"]] },
+    { "id": "query-to", "ops": [["whereTo", "inbox@example.org"]] },
+    { "id": "query-cc", "ops": [["whereCc", "archive@example.org"]] },
+    { "id": "query-bcc", "ops": [["whereBcc", "audit@example.org"]] },
     { "id": "query-subject", "ops": [["whereSubject", "Quarterly Report"]] },
     { "id": "query-text", "ops": [["whereText", "invoice"]] },
     { "id": "query-body", "ops": [["whereBody", "summary"]] },
@@ -38,23 +38,23 @@
     },
     { "id": "query-uid-single", "ops": [["whereUid", 101]] },
     { "id": "query-uid-in", "ops": [["whereUidIn", [101, 102, 105]]] },
-    { "id": "query-message-id", "ops": [["whereMessageId", "msg-1@example.test"]] },
-    { "id": "query-in-reply-to", "ops": [["whereInReplyTo", "msg-1@example.test"]] },
+    { "id": "query-message-id", "ops": [["whereMessageId", "msg-1@example.org"]] },
+    { "id": "query-in-reply-to", "ops": [["whereInReplyTo", "msg-1@example.org"]] },
     { "id": "query-no-x-spam", "ops": [["whereNoXSpam"]] },
     { "id": "query-is-x-spam", "ops": [["whereIsXSpam"]] },
     { "id": "query-header", "ops": [["whereHeader", "X-Custom-Tag", "billing"]] },
     { "id": "query-custom", "ops": [["where", "CUSTOM LARGER 1024"]] },
     {
       "id": "query-combined-unseen-from-since",
-      "ops": [["whereUnseen"], ["whereFrom", "alice@example.test"], ["whereSince", "2026-12-01"]]
+      "ops": [["whereUnseen"], ["whereFrom", "outbox@example.org"], ["whereSince", "2026-12-01"]]
     },
     {
       "id": "query-or-where",
-      "ops": [["orWhere", [["whereFrom", "alice@example.test"], ["whereFrom", "carol@example.test"]]]]
+      "ops": [["orWhere", [["whereFrom", "outbox@example.org"], ["whereFrom", "archive@example.org"]]]]
     },
     {
       "id": "query-not-from",
-      "ops": [["notFrom", "spam@example.test"]]
+      "ops": [["notFrom", "spam@example.org"]]
     },
     {
       "id": "query-not-seen",
@@ -62,7 +62,7 @@
     },
     {
       "id": "query-magic-aliases",
-      "ops": [["unseen"], ["from", "alice@example.test"]]
+      "ops": [["unseen"], ["from", "outbox@example.org"]]
     },
     {
       "id": "query-when-unless",

@@ -176,12 +176,12 @@
             "id": "cfg-merge-inherit-default",
             "account": "support",
             "value": {
-                "host": "mail.example.test",
+                "host": "mail.example.org",
                 "port": 993,
                 "protocol": "imap",
                 "encryption": "ssl",
                 "validate_cert": true,
-                "username": "support@example.test",
+                "username": "support@example.org",
                 "password": "",
                 "authentication": null,
                 "rfc": "RFC822",
@@ -199,7 +199,7 @@
             "id": "cfg-merge-disable-default-inherit",
             "account": "isolated",
             "value": {
-                "host": "isolated.example.test",
+                "host": "isolated.example.org",
                 "port": 1993
             }
         },
@@ -219,22 +219,22 @@
         {
             "id": "cfg-manager-make-and-account",
             "default": {
-                "host": "imap.example.test",
+                "host": "imap.example.org",
                 "port": 993,
                 "encryption": "ssl",
-                "username": "alice@example.test"
+                "username": "outbox@example.org"
             },
             "billing": {
-                "host": "billing.example.test",
+                "host": "billing.example.org",
                 "port": 143,
                 "encryption": "starttls",
-                "username": "billing@example.test"
+                "username": "billing@example.org"
             },
             "adhoc": {
-                "host": "adhoc.example.test",
+                "host": "adhoc.example.org",
                 "port": 993,
                 "encryption": "ssl",
-                "username": "adhoc@example.test"
+                "username": "adhoc@example.org"
             }
         }
     ]

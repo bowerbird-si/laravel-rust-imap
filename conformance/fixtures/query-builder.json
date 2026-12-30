@@ -155,7 +155,7 @@
         {
             "id": "query-from",
             "ok": true,
-            "compiled": "FROM \"alice@example.test\"",
+            "compiled": "FROM \"outbox@example.org\"",
             "fetch_options": 2,
             "fetch_body": true,
             "fetch_flags": true,
@@ -167,7 +167,7 @@
         {
             "id": "query-to",
             "ok": true,
-            "compiled": "TO \"bob@example.test\"",
+            "compiled": "TO \"inbox@example.org\"",
             "fetch_options": 2,
             "fetch_body": true,
             "fetch_flags": true,
@@ -179,7 +179,7 @@
         {
             "id": "query-cc",
             "ok": true,
-            "compiled": "CC \"carol@example.test\"",
+            "compiled": "CC \"archive@example.org\"",
             "fetch_options": 2,
             "fetch_body": true,
             "fetch_flags": true,
@@ -191,7 +191,7 @@
         {
             "id": "query-bcc",
             "ok": true,
-            "compiled": "BCC \"audit@example.test\"",
+            "compiled": "BCC \"audit@example.org\"",
             "fetch_options": 2,
             "fetch_body": true,
             "fetch_flags": true,
@@ -347,7 +347,7 @@
         {
             "id": "query-message-id",
             "ok": true,
-            "compiled": "HEADER Message-ID msg-1@example.test",
+            "compiled": "HEADER Message-ID msg-1@example.org",
             "fetch_options": 2,
             "fetch_body": true,
             "fetch_flags": true,
@@ -359,7 +359,7 @@
         {
             "id": "query-in-reply-to",
             "ok": true,
-            "compiled": "HEADER In-Reply-To msg-1@example.test",
+            "compiled": "HEADER In-Reply-To msg-1@example.org",
             "fetch_options": 2,
             "fetch_body": true,
             "fetch_flags": true,
@@ -419,7 +419,7 @@
         {
             "id": "query-combined-unseen-from-since",
             "ok": true,
-            "compiled": "UNSEEN FROM \"alice@example.test\" SINCE \"01-Dec-2026\"",
+            "compiled": "UNSEEN FROM \"outbox@example.org\" SINCE \"01-Dec-2026\"",
             "fetch_options": 2,
             "fetch_body": true,
             "fetch_flags": true,
@@ -431,7 +431,7 @@
         {
             "id": "query-or-where",
             "ok": true,
-            "compiled": "OR FROM \"alice@example.test\" FROM \"carol@example.test\"",
+            "compiled": "OR FROM \"outbox@example.org\" FROM \"archive@example.org\"",
             "fetch_options": 2,
             "fetch_body": true,
             "fetch_flags": true,
@@ -443,7 +443,7 @@
         {
             "id": "query-not-from",
             "ok": true,
-            "compiled": "NOT FROM \"spam@example.test\"",
+            "compiled": "NOT FROM \"spam@example.org\"",
             "fetch_options": 2,
             "fetch_body": true,
             "fetch_flags": true,
@@ -467,7 +467,7 @@
         {
             "id": "query-magic-aliases",
             "ok": true,
-            "compiled": "UNSEEN FROM \"alice@example.test\"",
+            "compiled": "UNSEEN FROM \"outbox@example.org\"",
             "fetch_options": 2,
             "fetch_body": true,
             "fetch_flags": true,

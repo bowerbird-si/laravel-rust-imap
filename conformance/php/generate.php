@@ -78,7 +78,7 @@ function make_client(string $host, int $port, array $overrides = []): Client
         'protocol' => 'imap',
         'encryption' => false,
         'validate_cert' => false,
-        'username' => 'bob@example.test',
+        'username' => 'inbox@example.org',
         'password' => 'secret-pass',
         'timeout' => 5,
     ], $overrides);
@@ -378,7 +378,7 @@ $defaultCfg = Config::make([
 ]);
 
 // Helper Attachment instance for decodeName()
-$dummyMsg = Message::fromString("From: a@example.test\r\nSubject: x\r\nDate: Tue, 15 Dec 2026 00:00:00 +0000\r\n\r\nhi", $defaultCfg);
+$dummyMsg = Message::fromString("From: a@example.org\r\nSubject: x\r\nDate: Tue, 15 Dec 2026 00:00:00 +0000\r\n\r\nhi", $defaultCfg);
 $dummyPart = new Part("Content-Type: text/plain\r\n\r\nhi", $defaultCfg);
 $dummyAttachment = new Attachment($dummyMsg, $dummyPart);
 
@@ -655,7 +655,7 @@ try {
                 $inbox = $client->getFolder('INBOX');
                 $allMsgs = $inbox->messages()->all()->get();
                 $unseenCount = $inbox->messages()->unseen()->count();
-                $fromAlice = $inbox->messages()->from('alice@example.test')->get();
+                $fromAlice = $inbox->messages()->from('outbox@example.org')->get();
                 $byUid = $inbox->messages()->getMessageByUid(101);
                 $byMsgn = $inbox->messages()->getMessageByMsgn(2);
 
@@ -753,7 +753,7 @@ try {
                 $client = make_client($host, $port);
                 $client->connect();
                 $inbox = $client->getFolder('INBOX');
-                $rawNew = "From: Append Sender <append@example.test>\r\nTo: Bob Example <bob@example.test>\r\nSubject: Appended Message\r\nDate: Tue, 15 Dec 2026 13:00:00 +0000\r\nMessage-ID: <appended-1@example.test>\r\n\r\nAppended body line.\r\n";
+                $rawNew = "From: Append Sender <append@example.org>\r\nTo: Inbox <inbox@example.org>\r\nSubject: Appended Message\r\nDate: Tue, 15 Dec 2026 13:00:00 +0000\r\nMessage-ID: <appended-1@example.org>\r\n\r\nAppended body line.\r\n";
                 $inbox->appendMessage($rawNew, ['\\Seen'], '15-Dec-2026 13:00:00 +0000');
                 $statusAfterAppend = $inbox->status();
                 $appended = $inbox->messages()->getMessageByUid(103);

@@ -8,7 +8,7 @@ declare(strict_types=1);
  *
  * Listens on 127.0.0.1:0, prints {"host":"127.0.0.1","port":<port>} on stdout, and handles
  * multiple concurrent client connections (required for Folder::idle(), which clones a client).
- * All mailbox data is synthetic (example.test addresses only).
+ * All mailbox data is synthetic (example.org addresses only).
  */
 
 $server = @stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
@@ -25,11 +25,11 @@ fflush(STDOUT);
 
 // Synthetic RFC 5322 messages stored in the mock server.
 $msg1Header = implode("\r\n", [
-    'From: Alice Example <alice@example.test>',
-    'To: Bob Example <bob@example.test>',
+    'From: Outbox <outbox@example.org>',
+    'To: Inbox <inbox@example.org>',
     'Subject: =?UTF-8?Q?Quarterly_Report_Caf=C3=A9?=',
     'Date: Tue, 15 Dec 2026 10:00:00 +0000',
-    'Message-ID: <msg-1@example.test>',
+    'Message-ID: <msg-1@example.org>',
     'MIME-Version: 1.0',
     'Content-Type: multipart/alternative; boundary="alt-boundary-1"',
     '',
@@ -39,37 +39,37 @@ $msg1Body = implode("\r\n", [
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: 7bit',
     '',
-    'Hello Bob, here is the quarterly report.',
+    'Hello Inbox, here is the quarterly report.',
     '--alt-boundary-1',
     'Content-Type: text/html; charset=UTF-8',
     'Content-Transfer-Encoding: 7bit',
     '',
-    '<p>Hello Bob, here is the <strong>quarterly report</strong>.</p>',
+    '<p>Hello Inbox, here is the <strong>quarterly report</strong>.</p>',
     '--alt-boundary-1--',
     '',
 ]);
 
 $msg2Header = implode("\r\n", [
-    'From: Carol Example <carol@example.test>',
-    'To: Bob Example <bob@example.test>',
+    'From: Archive <archive@example.org>',
+    'To: Inbox <inbox@example.org>',
     'Subject: Re: Quarterly Report',
     'Date: Tue, 15 Dec 2026 11:30:00 +0000',
-    'Message-ID: <msg-2@example.test>',
-    'In-Reply-To: <msg-1@example.test>',
-    'References: <msg-1@example.test>',
+    'Message-ID: <msg-2@example.org>',
+    'In-Reply-To: <msg-1@example.org>',
+    'References: <msg-1@example.org>',
     'X-Priority: 2',
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',
     '',
 ]);
-$msg2Body = "Thanks Alice, looks good to me.\r\n";
+$msg2Body = "Thanks Outbox, looks good to me.\r\n";
 
 $msg3Header = implode("\r\n", [
-    'From: Idle Sender <idle@example.test>',
-    'To: Bob Example <bob@example.test>',
+    'From: Idle Sender <idle@example.org>',
+    'To: Inbox <inbox@example.org>',
     'Subject: New Idle Arrival',
     'Date: Tue, 15 Dec 2026 12:00:00 +0000',
-    'Message-ID: <msg-3@example.test>',
+    'Message-ID: <msg-3@example.org>',
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',
     '',
@@ -378,7 +378,7 @@ function handle_command(array &$client, string $line, array &$state): void
             $tokens = parse_tokens($rest);
             $user = $tokens[0] ?? '';
             $pass = $tokens[1] ?? '';
-            if ($user === 'bob@example.test' && $pass === 'secret-pass') {
+            if ($user === 'inbox@example.org' && $pass === 'secret-pass') {
                 $client['authenticated'] = true;
                 write_all($sock, "$tag OK LOGIN completed\r\n");
             } else {
@@ -390,11 +390,11 @@ function handle_command(array &$client, string $line, array &$state): void
             $tokens = parse_tokens($rest);
             $mech = strtoupper($tokens[0] ?? '');
             $payload = isset($tokens[1]) ? base64_decode($tokens[1], true) : false;
-            if ($mech === 'XOAUTH2' && $payload === "user=bob@example.test\x01auth=Bearer valid-oauth-token\x01\x01") {
+            if ($mech === 'XOAUTH2' && $payload === "user=inbox@example.org\x01auth=Bearer valid-oauth-token\x01\x01") {
                 $client['authenticated'] = true;
                 write_all($sock, "$tag OK AUTHENTICATE completed\r\n");
             } elseif ($mech === 'XOAUTH2') {
-                $errJson = base64_encode('{"status":"400","schemes":"Bearer","scope":"https://mail.example.test/"}');
+                $errJson = base64_encode('{"status":"400","schemes":"Bearer","scope":"https://mail.example.org/"}');
                 $client['awaiting_xoauth_ack'] = $tag;
                 write_all($sock, "+ $errJson\r\n");
             } else {
@@ -417,8 +417,8 @@ function handle_command(array &$client, string $line, array &$state): void
         case 'GETQUOTAROOT':
             $tokens = parse_tokens($rest);
             $box = $tokens[0] ?? 'INBOX';
-            write_all($sock, "* QUOTAROOT \"$box\" \"#user/bob@example.test\"\r\n");
-            write_all($sock, "* QUOTA \"#user/bob@example.test\" (STORAGE 128 10240)\r\n");
+            write_all($sock, "* QUOTAROOT \"$box\" \"#user/inbox@example.org\"\r\n");
+            write_all($sock, "* QUOTA \"#user/inbox@example.org\" (STORAGE 128 10240)\r\n");
             write_all($sock, "$tag OK GETQUOTAROOT completed\r\n");
             return;
 

@@ -12,33 +12,33 @@
             "id": "msg-plain-utf8",
             "result": {
                 "subject": "Simple UTF-8 Greeting",
-                "message_id": "plain-1@example.test",
+                "message_id": "plain-1@example.org",
                 "in_reply_to": "",
                 "references": [],
                 "date_iso": "2026-12-15T09:00:00+00:00",
                 "priority": 0,
                 "from": [
                     {
-                        "personal": "Alice Example",
-                        "mailbox": "alice",
-                        "host": "example.test",
-                        "mail": "alice@example.test",
-                        "full": "Alice Example <alice@example.test>"
+                        "personal": "Outbox",
+                        "mailbox": "outbox",
+                        "host": "example.org",
+                        "mail": "outbox@example.org",
+                        "full": "Outbox <outbox@example.org>"
                     }
                 ],
                 "to": [
                     {
-                        "personal": "Bob Example",
-                        "mailbox": "bob",
-                        "host": "example.test",
-                        "mail": "bob@example.test",
-                        "full": "Bob Example <bob@example.test>"
+                        "personal": "Inbox",
+                        "mailbox": "inbox",
+                        "host": "example.org",
+                        "mail": "inbox@example.org",
+                        "full": "Inbox <inbox@example.org>"
                     }
                 ],
                 "cc": [],
                 "reply_to": [],
                 "has_text_body": true,
-                "text_body": "Hello Bob, café au lait!",
+                "text_body": "Hello Inbox, café au lait!",
                 "has_html_body": false,
                 "html_body": "",
                 "has_attachments": false,
@@ -49,27 +49,27 @@
             "id": "msg-qp-iso8859-1",
             "result": {
                 "subject": "Café Menu",
-                "message_id": "qp-1@example.test",
+                "message_id": "qp-1@example.org",
                 "in_reply_to": "",
                 "references": [],
                 "date_iso": "2026-12-15T09:15:00+00:00",
                 "priority": 0,
                 "from": [
                     {
-                        "personal": "Alice Example",
-                        "mailbox": "alice",
-                        "host": "example.test",
-                        "mail": "alice@example.test",
-                        "full": "Alice Example <alice@example.test>"
+                        "personal": "Outbox",
+                        "mailbox": "outbox",
+                        "host": "example.org",
+                        "mail": "outbox@example.org",
+                        "full": "Outbox <outbox@example.org>"
                     }
                 ],
                 "to": [
                     {
-                        "personal": "Bob Example",
-                        "mailbox": "bob",
-                        "host": "example.test",
-                        "mail": "bob@example.test",
-                        "full": "Bob Example <bob@example.test>"
+                        "personal": "Inbox",
+                        "mailbox": "inbox",
+                        "host": "example.org",
+                        "mail": "inbox@example.org",
+                        "full": "Inbox <inbox@example.org>"
                     }
                 ],
                 "cc": [],
@@ -86,27 +86,27 @@
             "id": "msg-base64-utf8",
             "result": {
                 "subject": "Test Subject ✔",
-                "message_id": "b64-1@example.test",
+                "message_id": "b64-1@example.org",
                 "in_reply_to": "",
                 "references": [],
                 "date_iso": "2026-12-15T09:30:00+00:00",
                 "priority": 0,
                 "from": [
                     {
-                        "personal": "Alice Example",
-                        "mailbox": "alice",
-                        "host": "example.test",
-                        "mail": "alice@example.test",
-                        "full": "Alice Example <alice@example.test>"
+                        "personal": "Outbox",
+                        "mailbox": "outbox",
+                        "host": "example.org",
+                        "mail": "outbox@example.org",
+                        "full": "Outbox <outbox@example.org>"
                     }
                 ],
                 "to": [
                     {
-                        "personal": "Bob Example",
-                        "mailbox": "bob",
-                        "host": "example.test",
-                        "mail": "bob@example.test",
-                        "full": "Bob Example <bob@example.test>"
+                        "personal": "Inbox",
+                        "mailbox": "inbox",
+                        "host": "example.org",
+                        "mail": "inbox@example.org",
+                        "full": "Inbox <inbox@example.org>"
                     }
                 ],
                 "cc": [],
@@ -123,55 +123,55 @@
             "id": "msg-multipart-alternative",
             "result": {
                 "subject": "Monthly Digest",
-                "message_id": "alt-1@example.test",
-                "in_reply_to": "root-0@example.test",
+                "message_id": "alt-1@example.org",
+                "in_reply_to": "root-0@example.org",
                 "references": [
-                    "root-0@example.test",
-                    "mid-1@example.test"
+                    "root-0@example.org",
+                    "mid-1@example.org"
                 ],
                 "date_iso": "2026-12-15T10:00:00+00:00",
                 "priority": 1,
                 "from": [
                     {
-                        "personal": "Alice Example",
-                        "mailbox": "alice",
-                        "host": "example.test",
-                        "mail": "alice@example.test",
-                        "full": "Alice Example <alice@example.test>"
+                        "personal": "Outbox",
+                        "mailbox": "outbox",
+                        "host": "example.org",
+                        "mail": "outbox@example.org",
+                        "full": "Outbox <outbox@example.org>"
                     }
                 ],
                 "to": [
                     {
-                        "personal": "Bob Example",
-                        "mailbox": "bob",
-                        "host": "example.test",
-                        "mail": "bob@example.test",
-                        "full": "Bob Example <bob@example.test>"
+                        "personal": "Inbox",
+                        "mailbox": "inbox",
+                        "host": "example.org",
+                        "mail": "inbox@example.org",
+                        "full": "Inbox <inbox@example.org>"
                     },
                     {
-                        "personal": "Carol Example",
-                        "mailbox": "carol",
-                        "host": "example.test",
-                        "mail": "carol@example.test",
-                        "full": "Carol Example <carol@example.test>"
+                        "personal": "Archive",
+                        "mailbox": "archive",
+                        "host": "example.org",
+                        "mail": "archive@example.org",
+                        "full": "Archive <archive@example.org>"
                     }
                 ],
                 "cc": [
                     {
                         "personal": "Audit Desk",
                         "mailbox": "audit",
-                        "host": "example.test",
-                        "mail": "audit@example.test",
-                        "full": "Audit Desk <audit@example.test>"
+                        "host": "example.org",
+                        "mail": "audit@example.org",
+                        "full": "Audit Desk <audit@example.org>"
                     }
                 ],
                 "reply_to": [
                     {
                         "personal": "Support Team",
                         "mailbox": "support",
-                        "host": "example.test",
-                        "mail": "support@example.test",
-                        "full": "Support Team <support@example.test>"
+                        "host": "example.org",
+                        "mail": "support@example.org",
+                        "full": "Support Team <support@example.org>"
                     }
                 ],
                 "has_text_body": true,
@@ -186,27 +186,27 @@
             "id": "msg-multipart-mixed-attachments",
             "result": {
                 "subject": "Invoice and Logo",
-                "message_id": "mixed-1@example.test",
+                "message_id": "mixed-1@example.org",
                 "in_reply_to": "",
                 "references": [],
                 "date_iso": "2026-12-15T10:30:00+00:00",
                 "priority": 0,
                 "from": [
                     {
-                        "personal": "Jane Van Placeholder",
-                        "mailbox": "jane",
-                        "host": "example.test",
-                        "mail": "jane@example.test",
-                        "full": "Jane Van Placeholder <jane@example.test>"
+                        "personal": "Test Account",
+                        "mailbox": "test",
+                        "host": "example.org",
+                        "mail": "test@example.org",
+                        "full": "Test Account <test@example.org>"
                     }
                 ],
                 "to": [
                     {
-                        "personal": "Bob Example",
-                        "mailbox": "bob",
-                        "host": "example.test",
-                        "mail": "bob@example.test",
-                        "full": "Bob Example <bob@example.test>"
+                        "personal": "Inbox",
+                        "mailbox": "inbox",
+                        "host": "example.org",
+                        "mail": "inbox@example.org",
+                        "full": "Inbox <inbox@example.org>"
                     }
                 ],
                 "cc": [],
@@ -214,7 +214,7 @@
                 "has_text_body": true,
                 "text_body": "See attached invoice.",
                 "has_html_body": true,
-                "html_body": "<p>See attached invoice: <img src=\"cid:logo-1@example.test\"></p>",
+                "html_body": "<p>See attached invoice: <img src=\"cid:logo-1@example.org\"></p>",
                 "has_attachments": true,
                 "attachments": [
                     {
@@ -232,13 +232,13 @@
                         "mask_content_base64": "SW52b2ljZSBub3RlcyBsaW5lIDEK"
                     },
                     {
-                        "id": "logo-1@example.test",
+                        "id": "logo-1@example.org",
                         "name": "dot.png",
                         "filename": "dot.png",
                         "content_type": "image/png",
                         "disposition": "inline",
                         "size": 92,
-                        "hash": "75b7918e",
+                        "hash": "0de70fb0",
                         "type": "text",
                         "content_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
                         "extension": "png",
@@ -253,27 +253,27 @@
             "id": "msg-inline-text-not-attachment",
             "result": {
                 "subject": "Inline Plain Part",
-                "message_id": "inline-1@example.test",
+                "message_id": "inline-1@example.org",
                 "in_reply_to": "",
                 "references": [],
                 "date_iso": "2026-12-15T11:00:00+00:00",
                 "priority": 0,
                 "from": [
                     {
-                        "personal": "Alice Example",
-                        "mailbox": "alice",
-                        "host": "example.test",
-                        "mail": "alice@example.test",
-                        "full": "Alice Example <alice@example.test>"
+                        "personal": "Outbox",
+                        "mailbox": "outbox",
+                        "host": "example.org",
+                        "mail": "outbox@example.org",
+                        "full": "Outbox <outbox@example.org>"
                     }
                 ],
                 "to": [
                     {
-                        "personal": "Bob Example",
-                        "mailbox": "bob",
-                        "host": "example.test",
-                        "mail": "bob@example.test",
-                        "full": "Bob Example <bob@example.test>"
+                        "personal": "Inbox",
+                        "mailbox": "inbox",
+                        "host": "example.org",
+                        "mail": "inbox@example.org",
+                        "full": "Inbox <inbox@example.org>"
                     }
                 ],
                 "cc": [],
@@ -290,27 +290,27 @@
             "id": "msg-rfc2231-filename",
             "result": {
                 "subject": "RFC 2231 Filename",
-                "message_id": "rfc2231-1@example.test",
+                "message_id": "rfc2231-1@example.org",
                 "in_reply_to": "",
                 "references": [],
                 "date_iso": "2026-12-15T11:15:00+00:00",
                 "priority": 0,
                 "from": [
                     {
-                        "personal": "Alice Example",
-                        "mailbox": "alice",
-                        "host": "example.test",
-                        "mail": "alice@example.test",
-                        "full": "Alice Example <alice@example.test>"
+                        "personal": "Outbox",
+                        "mailbox": "outbox",
+                        "host": "example.org",
+                        "mail": "outbox@example.org",
+                        "full": "Outbox <outbox@example.org>"
                     }
                 ],
                 "to": [
                     {
-                        "personal": "Bob Example",
-                        "mailbox": "bob",
-                        "host": "example.test",
-                        "mail": "bob@example.test",
-                        "full": "Bob Example <bob@example.test>"
+                        "personal": "Inbox",
+                        "mailbox": "inbox",
+                        "host": "example.org",
+                        "mail": "inbox@example.org",
+                        "full": "Inbox <inbox@example.org>"
                     }
                 ],
                 "cc": [],
@@ -340,27 +340,27 @@
             "id": "msg-date-edge-cases-ut",
             "result": {
                 "subject": "UT Timezone Date",
-                "message_id": "date-ut@example.test",
+                "message_id": "date-ut@example.org",
                 "in_reply_to": "",
                 "references": [],
                 "date_iso": "2026-12-15T12:00:00+00:00",
                 "priority": 0,
                 "from": [
                     {
-                        "personal": "Alice Example",
-                        "mailbox": "alice",
-                        "host": "example.test",
-                        "mail": "alice@example.test",
-                        "full": "Alice Example <alice@example.test>"
+                        "personal": "Outbox",
+                        "mailbox": "outbox",
+                        "host": "example.org",
+                        "mail": "outbox@example.org",
+                        "full": "Outbox <outbox@example.org>"
                     }
                 ],
                 "to": [
                     {
-                        "personal": "Bob Example",
-                        "mailbox": "bob",
-                        "host": "example.test",
-                        "mail": "bob@example.test",
-                        "full": "Bob Example <bob@example.test>"
+                        "personal": "Inbox",
+                        "mailbox": "inbox",
+                        "host": "example.org",
+                        "mail": "inbox@example.org",
+                        "full": "Inbox <inbox@example.org>"
                     }
                 ],
                 "cc": [],
@@ -377,27 +377,27 @@
             "id": "msg-date-edge-cases-comment",
             "result": {
                 "subject": "Commented Date",
-                "message_id": "date-comment@example.test",
+                "message_id": "date-comment@example.org",
                 "in_reply_to": "",
                 "references": [],
                 "date_iso": "2026-12-15T12:00:00+00:00",
                 "priority": 0,
                 "from": [
                     {
-                        "personal": "Alice Example",
-                        "mailbox": "alice",
-                        "host": "example.test",
-                        "mail": "alice@example.test",
-                        "full": "Alice Example <alice@example.test>"
+                        "personal": "Outbox",
+                        "mailbox": "outbox",
+                        "host": "example.org",
+                        "mail": "outbox@example.org",
+                        "full": "Outbox <outbox@example.org>"
                     }
                 ],
                 "to": [
                     {
-                        "personal": "Bob Example",
-                        "mailbox": "bob",
-                        "host": "example.test",
-                        "mail": "bob@example.test",
-                        "full": "Bob Example <bob@example.test>"
+                        "personal": "Inbox",
+                        "mailbox": "inbox",
+                        "host": "example.org",
+                        "mail": "inbox@example.org",
+                        "full": "Inbox <inbox@example.org>"
                     }
                 ],
                 "cc": [],
@@ -414,27 +414,27 @@
             "id": "msg-priority-values",
             "result": {
                 "subject": "Low Priority",
-                "message_id": "prio-4@example.test",
+                "message_id": "prio-4@example.org",
                 "in_reply_to": "",
                 "references": [],
                 "date_iso": "2026-12-15T12:30:00+00:00",
                 "priority": 4,
                 "from": [
                     {
-                        "personal": "Alice Example",
-                        "mailbox": "alice",
-                        "host": "example.test",
-                        "mail": "alice@example.test",
-                        "full": "Alice Example <alice@example.test>"
+                        "personal": "Outbox",
+                        "mailbox": "outbox",
+                        "host": "example.org",
+                        "mail": "outbox@example.org",
+                        "full": "Outbox <outbox@example.org>"
                     }
                 ],
                 "to": [
                     {
-                        "personal": "Bob Example",
-                        "mailbox": "bob",
-                        "host": "example.test",
-                        "mail": "bob@example.test",
-                        "full": "Bob Example <bob@example.test>"
+                        "personal": "Inbox",
+                        "mailbox": "inbox",
+                        "host": "example.org",
+                        "mail": "inbox@example.org",
+                        "full": "Inbox <inbox@example.org>"
                     }
                 ],
                 "cc": [],
@@ -495,13 +495,13 @@
         {
             "id": "address-format",
             "address": {
-                "personal": "Alice Example",
-                "mailbox": "alice",
-                "host": "example.test",
-                "mail": "alice@example.test",
-                "full": "Alice Example <alice@example.test>"
+                "personal": "Outbox",
+                "mailbox": "outbox",
+                "host": "example.org",
+                "mail": "outbox@example.org",
+                "full": "Outbox <outbox@example.org>"
             },
-            "to_string": "Alice Example <alice@example.test>"
+            "to_string": "Outbox <outbox@example.org>"
         }
     ]
 }
