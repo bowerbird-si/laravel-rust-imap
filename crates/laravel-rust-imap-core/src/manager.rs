@@ -75,7 +75,7 @@ impl ClientManager {
     /// PHP equivalent: `ClientManager::account($name = null)`.
     pub fn account(&self, name: Option<&str>) -> Result<Client> {
         let key = match name {
-            Some(s) if !s.is_empty() && s != "null" => s,
+            Some(s) if !s.is_empty() => s,
             _ => self.config.default_account_name(),
         };
         let acct = self

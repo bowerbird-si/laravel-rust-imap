@@ -120,6 +120,7 @@ impl Client {
     /// Returns the currently selected folder path (raw UTF7-IMAP), if any.
     #[must_use]
     pub fn active_folder(&self) -> Option<&str> {
+        self.protocol.as_ref().filter(|p| !p.is_broken())?;
         self.active_folder.as_deref()
     }
 
@@ -144,6 +145,10 @@ impl Client {
     ///
     /// PHP equivalent: `Client::connect()`.
     pub async fn connect(&mut self) -> Result<()> {
+        self.active_folder = None;
+        if self.protocol.as_ref().is_some_and(ImapProtocol::is_broken) {
+            self.protocol = None;
+        }
         if self.protocol.is_some() {
             let _ = self.disconnect().await;
         }
@@ -207,7 +212,7 @@ impl Client {
 
     /// Returns a mutable reference to the underlying [`ImapProtocol`], connecting if necessary.
     pub async fn protocol_mut(&mut self) -> Result<&mut ImapProtocol> {
-        if self.protocol.is_none() {
+        if self.protocol.as_ref().is_none_or(ImapProtocol::is_broken) {
             self.connect().await?;
         }
         self.protocol
@@ -321,6 +326,7 @@ impl Client {
     async fn populate_folder_statuses(&mut self, folders: &mut [Folder]) -> Result<()> {
         for folder in folders.iter_mut() {
             if !folder.no_select {
+                self.active_folder = None;
                 let info = self.protocol_mut().await?.examine(&folder.path).await?;
                 folder.status = Some(info);
             }
@@ -374,10 +380,11 @@ impl Client {
         let wire_path = encode_utf7_imap(folder_path);
         if !force_select
             && self.active_folder.as_deref() == Some(wire_path.as_str())
-            && self.protocol.is_some()
+            && self.protocol.as_ref().is_some_and(|p| !p.is_broken())
         {
             return Ok(None);
         }
+        self.active_folder = None;
         let info = self.protocol_mut().await?.select(&wire_path).await?;
         self.active_folder = Some(wire_path);
         Ok(Some(info))
@@ -386,6 +393,7 @@ impl Client {
     /// Selects a folder (always issuing `SELECT`). PHP: `Folder::select()`.
     pub async fn select_folder(&mut self, folder_path: &str) -> Result<MailboxSelectInfo> {
         let wire_path = encode_utf7_imap(folder_path);
+        self.active_folder = None;
         let info = self.protocol_mut().await?.select(&wire_path).await?;
         self.active_folder = Some(wire_path);
         Ok(info)
@@ -394,6 +402,7 @@ impl Client {
     /// Examines a folder read-only (`EXAMINE`). PHP: `Client::checkFolder()` / `Folder::examine()`.
     pub async fn examine_folder(&mut self, folder_path: &str) -> Result<MailboxSelectInfo> {
         let wire_path = encode_utf7_imap(folder_path);
+        self.active_folder = None;
         self.protocol_mut().await?.examine(&wire_path).await
     }
 
@@ -542,7 +551,10 @@ impl Client {
         for item in fetched {
             if let Some(raw_hdr_bytes) = item.header {
                 let id = match seq_type {
-                    SequenceType::Uid => item.uid.unwrap_or(item.msgn),
+                    SequenceType::Uid => match item.uid {
+                        Some(uid) => uid,
+                        None => continue,
+                    },
                     SequenceType::Msgn => item.msgn,
                 };
                 let raw_hdr = String::from_utf8_lossy(&raw_hdr_bytes);
@@ -839,7 +851,10 @@ impl Client {
         let mut by_id: BTreeMap<u32, crate::protocol::FetchedItem> = BTreeMap::new();
         for item in fetched {
             let key = match query.get_sequence() {
-                SequenceType::Uid => item.uid.unwrap_or(item.msgn),
+                SequenceType::Uid => match item.uid {
+                    Some(uid) => uid,
+                    None => continue,
+                },
                 SequenceType::Msgn => item.msgn,
             };
             by_id.insert(key, item);
@@ -981,7 +996,7 @@ impl Client {
         source_folder: &str,
         message: &Message,
         target_folder: &str,
-        expunge: bool,
+        _expunge: bool,
     ) -> Result<Option<Message>> {
         let target_wire = encode_utf7_imap(target_folder);
         let target_status = self.examine_folder(&target_wire).await?;
@@ -993,9 +1008,6 @@ impl Client {
             .await?
             .copy(&seq, &target_wire, SequenceType::Uid)
             .await?;
-        if expunge {
-            self.expunge().await?;
-        }
 
         let new_msg = if predicted_uid > 0 {
             self.fetch_message_by_uid(target_folder, predicted_uid).await.ok()
@@ -1018,7 +1030,7 @@ impl Client {
         source_folder: &str,
         message: &Message,
         target_folder: &str,
-        expunge: bool,
+        _expunge: bool,
     ) -> Result<Option<Message>> {
         let target_wire = encode_utf7_imap(target_folder);
         let target_status = self.examine_folder(&target_wire).await?;
@@ -1030,9 +1042,6 @@ impl Client {
             .await?
             .move_messages(&seq, &target_wire, SequenceType::Uid)
             .await?;
-        if expunge {
-            self.expunge().await?;
-        }
 
         let new_msg = if predicted_uid > 0 {
             self.fetch_message_by_uid(target_folder, predicted_uid).await.ok()
@@ -1047,7 +1056,7 @@ impl Client {
     }
 
     /// Marks a message `\Deleted`, optionally moves it to trash (`force_move`), optionally
-    /// runs `EXPUNGE`, and emits [`ImapEvent::MessageDeleted`].
+    /// runs `UID EXPUNGE` with UIDPLUS, and emits [`ImapEvent::MessageDeleted`].
     ///
     /// PHP equivalent: `Message::delete($expunge, $trash_path, $force_move)`.
     pub async fn delete_message(
@@ -1065,9 +1074,12 @@ impl Client {
                 .unwrap_or_else(|| self.config.options.common_folders.trash.clone());
             let _ = self.move_message(folder_path, message, &trash, false).await?;
         }
-        if expunge {
+        if expunge && !force_move && message.uid > 0 {
             self.open_folder(folder_path, false).await?;
-            self.expunge().await?;
+            self.protocol_mut()
+                .await?
+                .expunge_uid(&message.uid.to_string())
+                .await?;
         }
         self.emit(ImapEvent::MessageDeleted {
             message: Box::new(message.clone()),
@@ -1075,7 +1087,7 @@ impl Client {
         Ok(())
     }
 
-    /// Unsets `\Deleted` on a message, optionally runs `EXPUNGE`, and emits
+    /// Unsets `\Deleted` on a message and emits
     /// [`ImapEvent::MessageRestored`].
     ///
     /// PHP equivalent: `Message::restore($expunge)`.
@@ -1083,12 +1095,10 @@ impl Client {
         &mut self,
         folder_path: &str,
         message: &mut Message,
-        expunge: bool,
+        _expunge: bool,
     ) -> Result<()> {
         self.unset_flag(folder_path, message, &["Deleted"]).await?;
-        if expunge {
-            self.expunge().await?;
-        }
+
         self.emit(ImapEvent::MessageRestored {
             message: Box::new(message.clone()),
         });
@@ -1126,14 +1136,27 @@ impl Client {
         }
 
         let mut searched_keys: BTreeSet<String> = BTreeSet::new();
+        let mut remaining = 100usize;
+        let mut searches = 32usize;
         while let Some(mid) = frontier.pop() {
             if mid.is_empty() || !searched_keys.insert(mid.clone()) {
                 continue;
             }
             for folder in &folders_to_search {
                 let q_replies = self.query_builder().where_in_reply_to(&mid);
-                if let Ok(res) = self.fetch_messages(folder, &q_replies).await {
+                if remaining == 0 || searches == 0 || collected.len() >= 100 {
+                    return Ok(collected);
+                }
+                searches -= 1;
+                if let Ok(res) = self.fetch_messages(folder, &q_replies.limit(remaining, 1)).await {
+                    remaining = remaining.saturating_sub(res.messages.len());
                     for msg in res.messages {
+                        if collected.len() >= 100 {
+                            return Ok(collected);
+                        }
+                        if msg.header.in_reply_to != mid {
+                            continue;
+                        }
                         if !msg.header.message_id.is_empty() && seen_ids.insert(msg.header.message_id.clone())
                         {
                             frontier.push(msg.header.message_id.clone());
@@ -1142,8 +1165,19 @@ impl Client {
                     }
                 }
                 let q_id = self.query_builder().where_message_id(&mid);
-                if let Ok(res) = self.fetch_messages(folder, &q_id).await {
+                if remaining == 0 || searches == 0 || collected.len() >= 100 {
+                    return Ok(collected);
+                }
+                searches -= 1;
+                if let Ok(res) = self.fetch_messages(folder, &q_id.limit(remaining, 1)).await {
+                    remaining = remaining.saturating_sub(res.messages.len());
                     for msg in res.messages {
+                        if collected.len() >= 100 {
+                            return Ok(collected);
+                        }
+                        if msg.header.message_id != mid {
+                            continue;
+                        }
                         if !msg.header.message_id.is_empty() && seen_ids.insert(msg.header.message_id.clone())
                         {
                             if !msg.header.in_reply_to.is_empty() {
@@ -1185,30 +1219,49 @@ impl Client {
             return Err(ImapError::CapabilityNotSupported("IDLE".into()));
         }
 
-        self.select_folder(folder_path).await?;
-
-        let mut arrived_msgns: Vec<u32> = Vec::new();
-        self.protocol_mut()
-            .await?
-            .idle(timeout, |event| match event {
-                IdleNotification::Exists(msgn) => {
-                    arrived_msgns.push(msgn);
-                    false // exit IDLE to fetch the new message cleanly
-                }
-                _ => true,
-            })
-            .await?;
-
-        for msgn in arrived_msgns {
-            let msg = self.fetch_message_by_msgn(folder_path, msgn).await?;
-            self.emit(ImapEvent::MessageNew {
-                message: Box::new(msg.clone()),
-            });
-            if !on_message(msg) {
+        let mut count = self.select_folder(folder_path).await?.exists;
+        if timeout.is_zero() || timeout > crate::limits::MAX_IDLE_TIMEOUT {
+            return Err(ImapError::InvalidConfig("invalid IDLE timeout".into()));
+        }
+        let deadline = tokio::time::Instant::now() + timeout;
+        loop {
+            let wait = deadline.saturating_duration_since(tokio::time::Instant::now());
+            if wait.is_zero() {
                 break;
             }
+            let mut next = count;
+            self.protocol_mut()
+                .await?
+                .idle(wait, |event| match event {
+                    IdleNotification::Exists(n) => {
+                        next = n;
+                        n <= count
+                    }
+                    IdleNotification::Expunge(_) => {
+                        count = count.saturating_sub(1);
+                        next = next.saturating_sub(1);
+                        true
+                    }
+                    _ => true,
+                })
+                .await?;
+            if next <= count {
+                break;
+            }
+            while count < next && tokio::time::Instant::now() < deadline {
+                count += 1;
+                let msg = self.fetch_message_by_msgn(folder_path, count).await?;
+                if let Some(n) = self.protocol.as_ref().and_then(|p| p.latest_exists) {
+                    next = n;
+                }
+                self.emit(ImapEvent::MessageNew {
+                    message: Box::new(msg.clone()),
+                });
+                if !on_message(msg) {
+                    return Ok(());
+                }
+            }
         }
-
         Ok(())
     }
 }

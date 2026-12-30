@@ -34,8 +34,8 @@ fn parse_bool_env(env: &Env, name: &str) -> Option<bool> {
     }
 }
 
-fn read_validate_cert(env: &Env) -> Option<bool> {
-    parse_bool_env(env, "IMAP_VALIDATE_CERT")
+fn read_unsafe_disable_tls_verification(env: &Env) -> Option<bool> {
+    parse_bool_env(env, "IMAP_UNSAFE_DISABLE_TLS_VERIFICATION")
 }
 
 fn read_allow_unsafe_plaintext(env: &Env) -> Option<bool> {
@@ -98,11 +98,11 @@ pub struct ImapConfig {
     #[env("IMAP_ENCRYPTION", default = "ssl".to_owned())]
     pub encryption: String,
 
-    /// Whether to verify TLS server certificates (`IMAP_VALIDATE_CERT`, default `true`).
+    /// Disable TLS certificate verification (`IMAP_UNSAFE_DISABLE_TLS_VERIFICATION`, default `false`).
     ///
-    /// Setting this to `false` maps to [`TlsVerification::UnsafeSkipVerification`].
-    #[env(with = read_validate_cert, default = true)]
-    pub validate_cert: bool,
+    /// Setting this to `true` maps to [`TlsVerification::UnsafeSkipVerification`].
+    #[env(with = read_unsafe_disable_tls_verification, default = false)]
+    pub unsafe_disable_tls_verification: bool,
 
     /// Explicit opt-in allowing plaintext `LOGIN`/`XOAUTH2` when `encryption` is unencrypted
     /// (`IMAP_ALLOW_UNSAFE_PLAINTEXT_AUTH`, default `false`).
@@ -141,7 +141,10 @@ impl fmt::Debug for ImapConfig {
             .field("port", &self.port)
             .field("protocol", &self.protocol)
             .field("encryption", &self.encryption)
-            .field("validate_cert", &self.validate_cert)
+            .field(
+                "unsafe_disable_tls_verification",
+                &self.unsafe_disable_tls_verification,
+            )
             .field("allow_unsafe_plaintext_auth", &self.allow_unsafe_plaintext_auth)
             .field("username", &self.username)
             .field("password", &"[REDACTED]")
@@ -180,7 +183,7 @@ impl ImapConfig {
             .with_timeout(timeout);
         default_acct.protocol = self.protocol.clone();
         default_acct.authentication = authentication;
-        if !self.validate_cert {
+        if self.unsafe_disable_tls_verification {
             default_acct.tls_verification = TlsVerification::UnsafeSkipVerification;
         } else {
             default_acct.tls_verification = TlsVerification::DefaultRoots;

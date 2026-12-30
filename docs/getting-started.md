@@ -96,7 +96,7 @@ async fn resolve_clients() -> laravel::Result<()> {
 | `IMAP_PORT` | `993` | TCP port (`993` for implicit TLS, `143` for `STARTTLS`) |
 | `IMAP_PROTOCOL` | `imap` | Accepted values: `imap`, `imap4`, `imap4rev1` |
 | `IMAP_ENCRYPTION` | `ssl` | `ssl`, `tls`, `starttls`, or `notls` / `false` |
-| `IMAP_VALIDATE_CERT` | `true` | Verify TLS server certificates and hostnames |
+| `IMAP_UNSAFE_DISABLE_TLS_VERIFICATION` | `false` | Disable certificate and hostname checks |
 | `IMAP_ALLOW_UNSAFE_PLAINTEXT_AUTH` | `false` | Explicit opt-in to send credentials over unencrypted TCP |
 | `IMAP_USERNAME` | upstream default | Login username or OAuth2 account identity |
 | `IMAP_PASSWORD` | `""` | Account password or OAuth2 bearer token |

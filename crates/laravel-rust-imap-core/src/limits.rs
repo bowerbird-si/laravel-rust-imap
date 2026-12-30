@@ -15,6 +15,10 @@ pub const MAX_IDLE_TIMEOUT: Duration = Duration::from_secs(1_740);
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ProtocolLimits {
+    /// Maximum parsed values per command, excluding numeric SEARCH results.
+    pub max_response_nodes: usize,
+    /// Maximum HTML bytes after inserting inline images.
+    pub max_embedded_bytes: usize,
     /// Maximum length in bytes of a single IMAP response line (default: 64 KiB).
     pub max_line_bytes: usize,
     /// Maximum length in bytes of a single IMAP literal `{N}` (default: 25 MiB).
@@ -50,6 +54,8 @@ pub struct ProtocolLimits {
 impl Default for ProtocolLimits {
     fn default() -> Self {
         Self {
+            max_response_nodes: 1 << 20,
+            max_embedded_bytes: 25 << 20,
             max_line_bytes: 64 * 1024,
             max_literal_bytes: 25 * 1024 * 1024,
             max_response_bytes: 50 * 1024 * 1024,
@@ -78,6 +84,11 @@ impl ProtocolLimits {
 
     /// Validates that every configured bound is positive and within safe caps.
     pub fn validate(&self) -> Result<()> {
+        if self.max_response_nodes == 0 || self.max_embedded_bytes == 0 {
+            return Err(ImapError::InvalidConfig(
+                "max_response_nodes and max_embedded_bytes must be positive".into(),
+            ));
+        }
         if self.max_line_bytes == 0 {
             return Err(ImapError::InvalidConfig("max_line_bytes must be > 0".into()));
         }

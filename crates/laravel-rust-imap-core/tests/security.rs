@@ -494,6 +494,15 @@ async fn peek_uses_body_peek_and_move_falls_back_when_move_unsupported() {
     assert_eq!(written, b"Body text untouched".len());
     assert_eq!(sink, b"Body text untouched");
 
+    // 3. move_message falls back to COPY + STORE +FLAGS.SILENT (\Deleted).
+    let raw = "From: a@example.org\r\nSubject: Hi\r\nDate: Tue, 15 Dec 2026 10:00:00 +0000\r\n\r\nHi";
+    let mut msg = Message::from_str(raw, &Config::new(), &ProtocolLimits::default()).expect("msg");
+    msg.uid = 1;
+    client
+        .move_message("INBOX", &msg, "INBOX/Archive", false)
+        .await
+        .expect("move fallback");
+
     let mut tiny_sink = Vec::new();
     assert!(matches!(
         client
@@ -505,22 +514,13 @@ async fn peek_uses_body_peek_and_move_falls_back_when_move_unsupported() {
         })
     ));
 
-    // 3. move_message falls back to COPY + STORE +FLAGS.SILENT (\Deleted) + EXPUNGE.
-    let raw = "From: a@example.org\r\nSubject: Hi\r\nDate: Tue, 15 Dec 2026 10:00:00 +0000\r\n\r\nHi";
-    let mut msg = Message::from_str(raw, &Config::new(), &ProtocolLimits::default()).expect("msg");
-    msg.uid = 1;
-    client
-        .move_message("INBOX", &msg, "INBOX/Archive", false)
-        .await
-        .expect("move fallback");
-
     let log = commands.lock().expect("lock");
     assert!(log.iter().any(|c| c.contains("BODY.PEEK[TEXT]")));
     assert!(!log.iter().any(|c| c.contains("-FLAGS")));
     assert!(log.iter().any(|c| c.contains("UID MOVE")));
     assert!(log.iter().any(|c| c.contains("UID COPY")));
     assert!(log.iter().any(|c| c.contains("+FLAGS.SILENT (\\Deleted)")));
-    assert!(log.iter().any(|c| c.ends_with("EXPUNGE")));
+    assert!(!log.iter().any(|c| c.ends_with("EXPUNGE")));
     assert!(
         recorded_events
             .lock()

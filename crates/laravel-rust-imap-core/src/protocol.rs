@@ -11,7 +11,7 @@ use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, Server
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme};
-use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
@@ -22,8 +22,9 @@ use crate::error::{ImapError, ResponseStatus, Result};
 use crate::folder::{FolderStatus, MailboxSelectInfo};
 use crate::limits::ProtocolLimits;
 use crate::wire::{
-    EncodedArg, ImapValue, ResponseLine, build_command_chunks, encode_imap_literal, encode_imap_string,
-    parse_frame, read_raw_frame, split_response_code, validate_flag, validate_sequence_set,
+    Download, EncodedArg, ImapValue, NodeBudget, ResponseLine, build_command_chunks, encode_imap_literal,
+    encode_imap_string, parse_command_frame, read_command_frame, split_response_code, validate_flag,
+    validate_sequence_set,
 };
 
 /// A single raw `LIST` response entry returned by [`ImapProtocol::list`].
@@ -130,14 +131,16 @@ impl ImapStream {
         }
     }
 
-    async fn read_frame(
+    async fn read_frame<W: AsyncWrite + Unpin>(
         &mut self,
         limits: &ProtocolLimits,
         budget: &mut usize,
+        ids: &mut Vec<u32>,
+        target: Option<&mut Download<'_, W>>,
     ) -> Result<Option<crate::wire::RawFrame>> {
         match self {
-            Self::Plain(s) => read_raw_frame(s, limits, budget).await,
-            Self::Tls(s) => read_raw_frame(s, limits, budget).await,
+            Self::Plain(s) => read_command_frame(s, limits, budget, Some(ids), target).await,
+            Self::Tls(s) => read_command_frame(s, limits, budget, Some(ids), target).await,
             Self::Closed => Err(ImapError::ConnectionFailed("IMAP stream is closed".into())),
         }
     }
@@ -145,6 +148,11 @@ impl ImapStream {
 
 /// Low-level RFC 3501 IMAP4rev1 protocol connection.
 pub struct ImapProtocol {
+    pub(crate) latest_exists: Option<u32>,
+    broken: bool,
+    prefix: u64,
+    nodes: NodeBudget,
+    search_ids: Vec<u32>,
     stream: ImapStream,
     tag_counter: u64,
     limits: ProtocolLimits,
@@ -214,6 +222,11 @@ impl ImapProtocol {
         let mut proto = Self {
             stream,
             tag_counter: 0,
+            latest_exists: None,
+            broken: false,
+            nodes: NodeBudget::new(limits.max_response_nodes),
+            search_ids: Vec::new(),
+            prefix: std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), 0u64),
             limits,
             capabilities: Vec::new(),
             uid_cache: None,
@@ -316,9 +329,37 @@ impl ImapProtocol {
         }
     }
 
+    pub(crate) fn is_broken(&self) -> bool {
+        self.broken
+    }
+    fn begin(&mut self) -> Result<()> {
+        if self.broken {
+            self.stream = ImapStream::Closed;
+            return Err(ImapError::ConnectionFailed("session closed".into()));
+        }
+        self.broken = true;
+        self.nodes = NodeBudget::new(self.limits.max_response_nodes);
+        self.search_ids.clear();
+        self.latest_exists = None;
+        Ok(())
+    }
+    fn finish<T>(&mut self, result: Result<T>) -> Result<T> {
+        self.broken = !matches!(
+            result,
+            Ok(_)
+                | Err(ImapError::ServerError {
+                    status: ResponseStatus::No | ResponseStatus::Bad,
+                    ..
+                })
+        );
+        if self.broken {
+            self.stream = ImapStream::Closed;
+        }
+        result
+    }
     fn next_tag(&mut self) -> String {
         self.tag_counter += 1;
-        format!("A{:04}", self.tag_counter)
+        format!("A{:016x}{:04}", self.prefix, self.tag_counter)
     }
 
     /// Authenticates with RFC 3501 `LOGIN <username> <password>`.
@@ -357,13 +398,14 @@ impl ImapProtocol {
     /// Refuses plaintext transmission over an unencrypted connection unless
     /// `allow_unsafe_plaintext_auth` was explicitly enabled.
     pub async fn authenticate_xoauth2(&mut self, username: &str, token: &str) -> Result<()> {
-        tokio::time::timeout(
+        self.begin()?;
+        let result = tokio::time::timeout(
             self.limits.command_timeout,
             self.authenticate_inner(username, token),
         )
         .await
-        .map_err(|_| ImapError::Timeout("authenticate_xoauth2"))?
-        .map_err(|e| match e {
+        .unwrap_or(Err(ImapError::Timeout("authenticate_xoauth2")));
+        self.finish(result).map_err(|e| match e {
             ImapError::Timeout(_)
             | ImapError::LimitExceeded { .. }
             | ImapError::Io(_)
@@ -595,6 +637,7 @@ impl ImapProtocol {
 
     /// Sends `EXAMINE <folder>` (read-only).
     pub async fn examine(&mut self, folder: &str) -> Result<MailboxSelectInfo> {
+        self.uid_cache = None;
         self.select_or_examine("EXAMINE", folder, true).await
     }
 
@@ -729,23 +772,8 @@ impl ImapProtocol {
             SequenceType::Uid => "UID SEARCH",
             SequenceType::Msgn => "SEARCH",
         };
-        let untagged = self.execute(cmd, args, false).await?;
-        let mut ids = Vec::new();
-        for line in untagged {
-            if let ResponseLine::Untagged { tokens, .. } = line
-                && tokens
-                    .first()
-                    .and_then(ImapValue::as_str)
-                    .is_some_and(|s| s.eq_ignore_ascii_case("SEARCH"))
-            {
-                for tok in tokens.iter().skip(1) {
-                    if let Some(id) = tok.as_u32() {
-                        ids.push(id);
-                    }
-                }
-            }
-        }
-        Ok(ids)
+        self.execute(cmd, args, false).await?;
+        Ok(std::mem::take(&mut self.search_ids))
     }
 
     /// Sends `[UID ]FETCH <seq_set> (<items...>)` and parses every returned `* <msgn> FETCH (...)`.
@@ -775,7 +803,8 @@ impl ImapProtocol {
             )
             .await?;
 
-        let mut out = Vec::new();
+        let mut out: Vec<FetchedItem> = Vec::new();
+        let mut positions = BTreeMap::new();
         for line in untagged {
             if let ResponseLine::Untagged { tokens, .. } = line
                 && tokens.len() >= 3
@@ -785,7 +814,35 @@ impl ImapProtocol {
                     .is_some_and(|s| s.eq_ignore_ascii_case("FETCH"))
                 && let Some(kv_list) = tokens[2].as_list()
             {
-                out.push(parse_fetch_item(msgn, kv_list, &self.limits)?);
+                let item = parse_fetch_item(msgn, kv_list, &self.limits)?;
+                let key = match sequence {
+                    SequenceType::Uid => {
+                        let Some(uid) = item.uid else { continue };
+                        uid
+                    }
+                    SequenceType::Msgn => msgn,
+                };
+                let idx = *positions.entry(key).or_insert_with(|| {
+                    out.push(FetchedItem::default());
+                    out.len() - 1
+                });
+                let prev = &mut out[idx];
+                prev.msgn = msgn;
+                prev.uid = item.uid.or(prev.uid);
+                prev.size = item.size.or(prev.size);
+                if item.flags.is_some() {
+                    prev.flags = item.flags;
+                }
+                if item.header.is_some() {
+                    prev.header = item.header;
+                }
+                if item.body.is_some() {
+                    prev.body = item.body;
+                }
+                if item.bodystructure.is_some() {
+                    prev.bodystructure = item.bodystructure;
+                }
+                prev.extra.extend(item.extra);
             }
         }
         Ok(out)
@@ -803,6 +860,7 @@ impl ImapProtocol {
 
     /// Streams a fetched body section (e.g., `"TEXT"` or `"1.2"`) into `writer` with a hard
     /// `max_bytes` cap using `BODY.PEEK[<section>]` so `\Seen` is not mutated.
+    /// Discard any partial output if the server does not complete the requested FETCH.
     pub async fn fetch_body_to_writer<W: AsyncWrite + Unpin>(
         &mut self,
         id: u32,
@@ -819,31 +877,100 @@ impl ImapProtocol {
                 "invalid BODY section specifier `{section}`"
             )));
         }
-        let item = format!("BODY.PEEK[{section}]");
-        let seq = id.to_string();
-        let fetched = self.fetch(&seq, &[&item], sequence).await?;
-        let data = fetched
-            .into_iter()
-            .find_map(|f| {
-                f.body
-                    .or(f.header)
-                    .or_else(|| f.extra.values().find_map(|v| v.as_bytes().map(<[u8]>::to_vec)))
+        self.begin()?;
+        let tag = self.next_tag();
+        let prefix = if sequence == SequenceType::Uid { "UID " } else { "" };
+        let command = format!("{tag} {prefix}FETCH {id} (UID BODY.PEEK[{section}])\r\n");
+        let mut target = Download {
+            writer,
+            limit: max_bytes,
+            written: None,
+            section: format!("BODY[{}]", section.to_ascii_uppercase()),
+        };
+        let result = tokio::time::timeout(self.limits.command_timeout, async {
+            self.stream.write_all(command.as_bytes()).await?;
+            self.stream.flush().await?;
+            let mut budget = self.limits.max_response_bytes;
+            for _ in 0..self.limits.max_response_lines {
+                let frame = self
+                    .stream
+                    .read_frame(&self.limits, &mut budget, &mut self.search_ids, Some(&mut target))
+                    .await?
+                    .ok_or_else(|| ImapError::BadResponse("incomplete FETCH".into()))?;
+                match parse_command_frame(&frame, self.limits.max_paren_depth, &mut self.nodes)? {
+                    ResponseLine::Untagged { tokens, .. } => {
+                        // The UID may follow the literal. Validate the complete
+                        // envelope before accepting the streamed section.
+                        let streamed = !frame.literals.is_empty();
+                        let fields = tokens.get(2).and_then(ImapValue::as_list).unwrap_or_default();
+                        let mut number = match sequence {
+                            SequenceType::Uid => None,
+                            SequenceType::Msgn => tokens.first().and_then(ImapValue::as_u32),
+                        };
+                        let mut body = None;
+                        for pair in fields.as_chunks::<2>().0 {
+                            let key = pair[0].as_str().unwrap_or_default().to_ascii_uppercase();
+                            if key == "UID" && sequence == SequenceType::Uid {
+                                number = pair[1].as_u32();
+                            }
+                            if key.replace("BODY.PEEK[", "BODY[") == target.section {
+                                body = pair[1].as_bytes();
+                            }
+                        }
+                        if body.is_none() && !streamed {
+                            continue;
+                        }
+                        if number != Some(id)
+                            || body.is_none()
+                            || !tokens
+                                .get(1)
+                                .and_then(ImapValue::as_str)
+                                .is_some_and(|s| s.eq_ignore_ascii_case("FETCH"))
+                        {
+                            return Err(ImapError::BadResponse("unexpected FETCH item".into()));
+                        }
+                        if !streamed && let Some(data) = body {
+                            if target.written.is_some() {
+                                return Err(ImapError::BadResponse("duplicate FETCH item".into()));
+                            }
+                            if data.len() > target.limit {
+                                return Err(ImapError::LimitExceeded {
+                                    limit: "max_attachment_bytes",
+                                    max: target.limit,
+                                });
+                            }
+                            target.writer.write_all(data).await?;
+                            target.written = Some(data.len());
+                        }
+                    }
+                    ResponseLine::Tagged {
+                        tag: got,
+                        status,
+                        text,
+                        ..
+                    } if got == tag => {
+                        if status != ResponseStatus::Ok {
+                            return Err(ImapError::ServerError {
+                                status,
+                                message: text,
+                            });
+                        }
+                        target.writer.flush().await?;
+                        return target
+                            .written
+                            .ok_or_else(|| ImapError::MessageNotFound("section missing".into()));
+                    }
+                    _ => return Err(ImapError::BadResponse("unexpected FETCH response".into())),
+                }
+            }
+            Err(ImapError::LimitExceeded {
+                limit: "max_response_lines",
+                max: self.limits.max_response_lines,
             })
-            .ok_or_else(|| ImapError::MessageNotFound(format!("section `{section}` for {id}")))?;
-
-        if data.len() > max_bytes {
-            return Err(ImapError::LimitExceeded {
-                limit: "max_attachment_bytes",
-                max: max_bytes,
-            });
-        }
-        tokio::time::timeout(self.limits.command_timeout, async {
-            writer.write_all(&data).await?;
-            writer.flush().await
         })
         .await
-        .map_err(|_| ImapError::Timeout("fetch_body_to_writer"))??;
-        Ok(data.len())
+        .unwrap_or(Err(ImapError::Timeout("fetch_body_to_writer")));
+        self.finish(result)
     }
 
     /// Returns the `msgn -> uid` mapping for the selected folder (cached when `uid_cache` is
@@ -958,7 +1085,7 @@ impl ImapProtocol {
     }
 
     /// Moves messages using RFC 6851 `[UID ]MOVE`, falling back to `COPY` + `STORE \Deleted` +
-    /// `EXPUNGE` if the server rejects `MOVE` with `NO`/`BAD`.
+    /// scoped `UID EXPUNGE` for UIDs on UIDPLUS servers if the server rejects `MOVE` with `NO`/`BAD`.
     pub async fn move_messages(
         &mut self,
         seq_set: &str,
@@ -986,13 +1113,27 @@ impl ImapProtocol {
                 self.copy(seq_set, destination, sequence).await?;
                 self.store(seq_set, &["\\Deleted".into()], true, true, sequence)
                     .await?;
-                self.expunge().await?;
+                if sequence == SequenceType::Uid {
+                    self.expunge_uid(seq_set).await?;
+                }
                 Ok(())
             }
             Err(other) => Err(other),
         }
     }
 
+    pub(crate) async fn expunge_uid(&mut self, set: &str) -> Result<()> {
+        if self
+            .capabilities
+            .iter()
+            .any(|c| c.eq_ignore_ascii_case("UIDPLUS"))
+        {
+            self.execute("UID EXPUNGE", &[EncodedArg::Atom(set.to_owned())], false)
+                .await?;
+        }
+        self.uid_cache = None;
+        Ok(())
+    }
     /// Sends `EXPUNGE` and clears the UID cache.
     pub async fn expunge(&mut self) -> Result<()> {
         self.execute("EXPUNGE", &[], false).await?;
@@ -1048,6 +1189,15 @@ impl ImapProtocol {
             )));
         }
 
+        self.begin()?;
+        let result = self.idle_inner(timeout, &mut on_event).await;
+        self.finish(result)
+    }
+    async fn idle_inner<F: FnMut(IdleNotification) -> bool>(
+        &mut self,
+        timeout: Duration,
+        on_event: &mut F,
+    ) -> Result<()> {
         let tag = self.next_tag();
         let cmd_line = format!("{tag} IDLE\r\n");
         let cmd_timeout = self.limits.command_timeout;
@@ -1078,7 +1228,15 @@ impl ImapProtocol {
                 ResponseLine::Untagged { tokens, raw_text } => {
                     early_events.push(parse_idle_notification(&tokens, &raw_text));
                 }
-                ResponseLine::Tagged { status, text, .. } => {
+                ResponseLine::Tagged {
+                    tag: got,
+                    status,
+                    text,
+                    ..
+                } => {
+                    if got != tag {
+                        return Err(ImapError::BadResponse("unexpected IDLE tag".into()));
+                    }
                     return Err(ImapError::ServerError {
                         status,
                         message: text,
@@ -1091,7 +1249,6 @@ impl ImapProtocol {
         for ev in early_events {
             if !on_event(ev) {
                 keep_idling = false;
-                break;
             }
         }
 
@@ -1107,6 +1264,19 @@ impl ImapProtocol {
                     limit: "max_response_lines",
                     max: self.limits.max_response_lines,
                 })?;
+                // Only an empty socket can end the wait normally. Once a frame
+                // starts, its entire contents must arrive before the deadline.
+                let ready = tokio::time::timeout(remaining, async {
+                    match &mut self.stream {
+                        ImapStream::Plain(s) => s.fill_buf().await.map(|_| ()),
+                        ImapStream::Tls(s) => s.fill_buf().await.map(|_| ()),
+                        ImapStream::Closed => Err(std::io::ErrorKind::NotConnected.into()),
+                    }
+                })
+                .await;
+                let Ok(ready) = ready else { break };
+                ready?;
+                let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
                 match self.read_one_line_with_budget(remaining, &mut budget).await {
                     Ok(ResponseLine::Untagged { tokens, raw_text }) => {
                         let ev = parse_idle_notification(&tokens, &raw_text);
@@ -1129,8 +1299,7 @@ impl ImapProtocol {
                             }),
                         };
                     }
-                    Ok(_) => continue,
-                    Err(ImapError::Timeout(_)) => break,
+                    Ok(_) => return Err(ImapError::BadResponse("unexpected IDLE response".into())),
                     Err(err) => return Err(err),
                 }
             }
@@ -1157,7 +1326,11 @@ impl ImapProtocol {
                 .ok_or(ImapError::Timeout("idle_done"))?;
             let resp = self.read_one_line_with_budget(wait, &mut budget).await?;
             match resp {
-                ResponseLine::Untagged { .. } | ResponseLine::Continuation(_) => continue,
+                ResponseLine::Untagged { tokens, raw_text } => {
+                    on_event(parse_idle_notification(&tokens, &raw_text));
+                    continue;
+                }
+                ResponseLine::Continuation(_) => continue,
                 ResponseLine::Tagged {
                     tag: resp_tag,
                     status,
@@ -1187,12 +1360,14 @@ impl ImapProtocol {
         args: &[EncodedArg],
         redact_log: bool,
     ) -> Result<Vec<ResponseLine>> {
-        tokio::time::timeout(
+        self.begin()?;
+        let result = tokio::time::timeout(
             self.limits.command_timeout,
             self.execute_inner(command, args, redact_log),
         )
         .await
-        .map_err(|_| ImapError::Timeout("command"))?
+        .unwrap_or(Err(ImapError::Timeout("command")));
+        self.finish(result)
     }
 
     async fn execute_inner(
@@ -1239,7 +1414,16 @@ impl ImapProtocol {
                     let resp = self.read_one_line_with_budget(timeout, &mut budget).await?;
                     match resp {
                         ResponseLine::Continuation(_) => break,
-                        ResponseLine::Untagged { .. } => untagged.push(resp),
+                        ResponseLine::Untagged { ref tokens, .. } => {
+                            if tokens
+                                .get(1)
+                                .and_then(ImapValue::as_str)
+                                .is_some_and(|v| v.eq_ignore_ascii_case("EXISTS"))
+                            {
+                                self.latest_exists = tokens[0].as_u32();
+                            }
+                            untagged.push(resp);
+                        }
                         ResponseLine::Tagged {
                             tag: resp_tag,
                             status,
@@ -1271,7 +1455,16 @@ impl ImapProtocol {
             }
             let resp = self.read_one_line_with_budget(timeout, &mut budget).await?;
             match resp {
-                ResponseLine::Untagged { .. } => untagged.push(resp),
+                ResponseLine::Untagged { ref tokens, .. } => {
+                    if tokens
+                        .get(1)
+                        .and_then(ImapValue::as_str)
+                        .is_some_and(|v| v.eq_ignore_ascii_case("EXISTS"))
+                    {
+                        self.latest_exists = tokens[0].as_u32();
+                    }
+                    untagged.push(resp);
+                }
                 ResponseLine::Continuation(_) => {
                     return Err(ImapError::BadResponse(
                         "unexpected continuation response from IMAP server".into(),
@@ -1310,11 +1503,19 @@ impl ImapProtocol {
         timeout: Duration,
         budget: &mut usize,
     ) -> Result<ResponseLine> {
-        let frame = tokio::time::timeout(timeout, self.stream.read_frame(&self.limits, budget))
-            .await
-            .map_err(|_| ImapError::Timeout("command_read"))??
-            .ok_or_else(|| ImapError::ConnectionFailed("connection closed by IMAP server".into()))?;
-        parse_frame(&frame, self.limits.max_paren_depth)
+        let frame = tokio::time::timeout(
+            timeout,
+            self.stream.read_frame(
+                &self.limits,
+                budget,
+                &mut self.search_ids,
+                None::<&mut Download<'_, tokio::io::Sink>>,
+            ),
+        )
+        .await
+        .map_err(|_| ImapError::Timeout("command_read"))??
+        .ok_or_else(|| ImapError::ConnectionFailed("connection closed by IMAP server".into()))?;
+        parse_command_frame(&frame, self.limits.max_paren_depth, &mut self.nodes)
     }
 }
 

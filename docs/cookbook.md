@@ -151,7 +151,7 @@ async fn sync_since_uid(
 
 ## 5. Archive processed mail and restore on rollback
 
-**Goal:** Move processed messages to an archive folder (falling back automatically to `COPY` + `\Deleted` + `EXPUNGE` on servers without RFC 6851 `MOVE`), or flag and restore messages safely.
+**Goal:** Move processed messages to an archive folder (falling back automatically to `COPY` + `\Deleted` and, with UIDPLUS, `UID EXPUNGE` on servers without RFC 6851 `MOVE`), or flag and restore messages safely.
 
 ```rust
 use laravel_rust_imap::{Client, ImapError, Message};

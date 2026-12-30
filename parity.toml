@@ -64,7 +64,8 @@ tests = [
 [[ability]]
 id = "manager.accounts"
 upstream = "ClientManager::account(), ClientManager::make(), setDefaultAccount(), cached account clients"
-status = "covered"
+status = "diverged"
+reason = "Each account lookup opens a separate client so callers can select folders independently. Unknown account names return an error."
 core = true
 tests = [
   "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_config_defaults",
@@ -150,7 +151,8 @@ tests = [
 [[ability]]
 id = "client.proxy"
 upstream = "Account proxy configuration (socket, request_fulluri, username, password)"
-status = "covered"
+status = "diverged"
+reason = "The native transport has no proxy support. Configuring a proxy returns an error so callers can choose another transport."
 core = false
 tests = [
   "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_config_defaults",
@@ -217,7 +219,8 @@ tests = [
 [[ability]]
 id = "protocol.wire_quoting_and_limits"
 upstream = "RFC 3501 quoted strings, synchronizing literals, atom validation, internal tags, and line/literal/response/depth limits"
-status = "covered"
+status = "diverged"
+reason = "Each command has byte, line and node budgets. SEARCH numbers use the byte budget. An incomplete response ends the session so the next command starts with a fresh selection."
 core = true
 tests = [
   "crates/laravel-rust-imap-core/src/wire.rs::rejects_crlf_and_nul_injection",
@@ -253,7 +256,8 @@ tests = [
 [[ability]]
 id = "folder.select_examine_status"
 upstream = "Client::openFolder(), checkFolder(), Folder::select(), Folder::examine(), Folder::status()"
-status = "covered"
+status = "diverged"
+reason = "EXAMINE and failed SELECT clear the active folder and UID map to keep later operations tied to the requested folder."
 core = true
 tests = [
   "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
@@ -385,7 +389,8 @@ tests = [
 [[ability]]
 id = "query.execution_and_pagination"
 upstream = "Query execution (search, count, get, chunked, paginate, limit, page, fetch order/body/flags, leaveUnread, markAsRead, sequence, softFail, errors, getMessageByUid/Msgn)"
-status = "covered"
+status = "diverged"
+reason = "Thread lookup checks exact message identifiers and examines at most 100 candidates across 32 searches to bound the work per call."
 core = true
 tests = [
   "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
@@ -445,7 +450,8 @@ tests = [
 [[ability]]
 id = "message.bodies"
 upstream = "Message::hasTextBody(), getTextBody(), hasHTMLBody(), getHTMLBody(), getBodies(), getRawBody(), transfer and charset decoding"
-status = "covered"
+status = "diverged"
+reason = "Embedding leaves a cid reference in place if its replacements would exceed the HTML size limit. Invalid UTF-8 bytes in text become Unicode replacement characters."
 core = true
 tests = [
   "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_messages_and_mime",
@@ -467,7 +473,8 @@ tests = [
 [[ability]]
 id = "message.attachments"
 upstream = "Message::getAttachments(), hasAttachments(), Part::isAttachment(), Attachment metadata/hash/extension, bounded streaming save and safe filename sanitization"
-status = "covered"
+status = "diverged"
+reason = "Saving uses a normalized filename and exclusive creation so files with identical names stay separate."
 core = true
 tests = [
   "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_messages_and_mime",
@@ -499,7 +506,8 @@ tests = [
 [[ability]]
 id = "message.copy_move_delete_restore"
 upstream = "Message::copy(), move(), delete() (force_move and expunge), restore(), is(), thread()"
-status = "covered"
+status = "diverged"
+reason = "Single-message operations use UID EXPUNGE with UIDPLUS when cleanup is requested. Without it, flagged messages remain until explicit mailbox cleanup."
 core = true
 tests = [
   "crates/laravel-rust-imap-core/tests/conformance.rs::conformance_imap_sessions",
@@ -545,7 +553,8 @@ tests = [
 [[ability]]
 id = "laravel.config_env"
 upstream = "config/imap.php IMAP_* environment variables (DEFAULT_ACCOUNT, HOST, PORT, PROTOCOL, ENCRYPTION, VALIDATE_CERT, USERNAME, PASSWORD, AUTHENTICATION)"
-status = "covered"
+status = "diverged"
+reason = "Only IMAP_UNSAFE_DISABLE_TLS_VERIFICATION enables the certificate verification opt-out, so the setting must be explicit."
 core = true
 tests = [
   "crates/laravel-rust-imap/tests/adapter.rs::config_env_vars_populate_imap_config_and_map_to_core",

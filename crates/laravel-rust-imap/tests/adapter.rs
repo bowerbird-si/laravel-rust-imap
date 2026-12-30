@@ -70,7 +70,7 @@ async fn config_env_vars_populate_imap_config_and_map_to_core() {
         .with_env("IMAP_PORT", "143")
         .with_env("IMAP_PROTOCOL", "imap4rev1")
         .with_env("IMAP_ENCRYPTION", "starttls")
-        .with_env("IMAP_VALIDATE_CERT", "true")
+        .with_env("IMAP_VALIDATE_CERT", "false")
         .with_env("IMAP_USERNAME", "inbox@example.org")
         .with_env("IMAP_PASSWORD", "oauth-bearer-token")
         .with_env("IMAP_AUTHENTICATION", "oauth")
@@ -87,7 +87,7 @@ async fn config_env_vars_populate_imap_config_and_map_to_core() {
     assert_eq!(imap_cfg.port, 143);
     assert_eq!(imap_cfg.protocol, "imap4rev1");
     assert_eq!(imap_cfg.encryption, "starttls");
-    assert!(imap_cfg.validate_cert);
+    assert!(!imap_cfg.unsafe_disable_tls_verification);
     assert_eq!(imap_cfg.username, "inbox@example.org");
     assert_eq!(imap_cfg.authentication.as_deref(), Some("oauth"));
     assert_eq!(imap_cfg.timeout_secs, 45);

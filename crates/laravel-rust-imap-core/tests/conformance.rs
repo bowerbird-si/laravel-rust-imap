@@ -863,7 +863,7 @@ async fn handle_mock_conn(socket: tokio::net::TcpStream, state: Arc<Mutex<MockSt
     let (read_half, mut write_half) = socket.into_split();
     let mut reader = BufReader::new(read_half);
     let _ = write_half
-        .write_all(b"* OK [CAPABILITY IMAP4rev1 IDLE MOVE ID QUOTA LITERAL+] mock-imapd ready\r\n")
+        .write_all(b"* OK [CAPABILITY IMAP4rev1 IDLE MOVE ID QUOTA UIDPLUS LITERAL+] mock-imapd ready\r\n")
         .await;
 
     let mut selected: Option<String> = None;
@@ -1174,10 +1174,14 @@ async fn handle_mock_conn(socket: tokio::net::TcpStream, state: Arc<Mutex<MockSt
                 let toks = tokenize_args(rest);
                 let seq_set = toks.first().map(String::as_str).unwrap_or("1:*");
                 let items_raw = toks.get(1).map(String::as_str).unwrap_or("(UID)");
-                let items: Vec<&str> = items_raw
+                let mut items: Vec<&str> = items_raw
                     .trim_matches(['(', ')', ' '])
                     .split_whitespace()
                     .collect();
+                // UID FETCH includes UID even when only a section was requested.
+                if is_uid && !items.iter().any(|item| item.eq_ignore_ascii_case("UID")) {
+                    items.push("UID");
+                }
                 let mut st = state.lock().await;
                 let Some(ref mbox) = selected else { continue };
                 let Some(f) = st.folders.get_mut(mbox) else {

@@ -288,7 +288,14 @@ pub async fn read_bounded_line<R: AsyncBufRead + Unpin>(
     reader: &mut R,
     max_line_bytes: usize,
 ) -> Result<Option<Vec<u8>>> {
-    let mut line = Vec::new();
+    read_line_tail(reader, max_line_bytes, Vec::new()).await
+}
+
+async fn read_line_tail<R: AsyncBufRead + Unpin>(
+    reader: &mut R,
+    max_line_bytes: usize,
+    mut line: Vec<u8>,
+) -> Result<Option<Vec<u8>>> {
     loop {
         let buf = reader.fill_buf().await?;
         if buf.is_empty() {
@@ -358,11 +365,94 @@ pub async fn read_raw_frame<R: AsyncBufRead + Unpin>(
     limits: &ProtocolLimits,
     remaining_response_bytes: &mut usize,
 ) -> Result<Option<RawFrame>> {
-    let Some(first) = read_bounded_line(reader, limits.max_line_bytes).await? else {
+    read_command_frame(
+        reader,
+        limits,
+        remaining_response_bytes,
+        None,
+        None::<&mut Download<'_, tokio::io::Sink>>,
+    )
+    .await
+}
+
+pub(crate) struct Download<'a, W> {
+    pub writer: &'a mut W,
+    pub limit: usize,
+    pub written: Option<usize>,
+    pub section: String,
+}
+
+pub(crate) async fn read_command_frame<R: AsyncBufRead + Unpin, W: tokio::io::AsyncWrite + Unpin>(
+    reader: &mut R,
+    limits: &ProtocolLimits,
+    remaining_response_bytes: &mut usize,
+    ids: Option<&mut Vec<u32>>,
+    mut download: Option<&mut Download<'_, W>>,
+) -> Result<Option<RawFrame>> {
+    let mut prefix = Vec::new();
+    if let Some(ids) = ids {
+        for &expected in b"* SEARCH " {
+            let Some(&next) = reader.fill_buf().await?.first() else {
+                break;
+            };
+            if !next.eq_ignore_ascii_case(&expected) {
+                break;
+            }
+            reader.consume(1);
+            prefix.push(next);
+        }
+        if prefix.len() == 9 {
+            consume_budget(remaining_response_bytes, 9, limits.max_response_bytes)?;
+            let mut id = 0u32;
+            let mut cr = false;
+            loop {
+                let byte = reader.read_u8().await?;
+                consume_budget(remaining_response_bytes, 1, limits.max_response_bytes)?;
+                if cr && byte != b'\n' {
+                    return Err(ImapError::BadResponse("invalid SEARCH ending".into()));
+                }
+                match byte {
+                    b'0'..=b'9' => {
+                        id = id
+                            .checked_mul(10)
+                            .and_then(|v| v.checked_add(u32::from(byte - b'0')))
+                            .ok_or_else(|| ImapError::BadResponse("invalid SEARCH number".into()))?
+                    }
+                    b'\r' => cr = true,
+                    b' ' | b'\n' => {
+                        if id != 0 {
+                            ids.push(id);
+                            id = 0
+                        }
+                        if byte == b'\n' {
+                            break;
+                        }
+                    }
+                    _ => return Err(ImapError::BadResponse("invalid SEARCH response".into())),
+                }
+            }
+            return Ok(Some(RawFrame {
+                segments: vec![b"* SEARCH".to_vec()],
+                literals: Vec::new(),
+            }));
+        }
+    }
+    let Some(first) = read_line_tail(reader, limits.max_line_bytes, prefix).await? else {
         return Ok(None);
     };
     consume_budget(remaining_response_bytes, first.len(), limits.max_response_bytes)?;
 
+    let status = first
+        .split(|b| *b == b' ')
+        .nth(1)
+        .and_then(|s| std::str::from_utf8(s).ok())
+        .and_then(parse_status);
+    if status.is_some() || first.starts_with(b"+") {
+        return Ok(Some(RawFrame {
+            segments: vec![first],
+            literals: vec![],
+        }));
+    }
     let mut segments = vec![first];
     let mut literals = Vec::new();
     let mut literal_count = 0usize;
@@ -387,21 +477,51 @@ pub async fn read_raw_frame<R: AsyncBufRead + Unpin>(
         consume_budget(remaining_response_bytes, lit_len, limits.max_response_bytes)?;
 
         let mut data = Vec::new();
-        reader
-            .take(lit_len as u64)
-            .read_to_end(&mut data)
-            .await
-            .map_err(|e| {
-                if e.kind() == std::io::ErrorKind::UnexpectedEof {
-                    ImapError::BadResponse("unexpected EOF while reading IMAP literal".into())
-                } else {
-                    ImapError::Io(e)
+        if let Some(target) = download.as_mut() {
+            let line = String::from_utf8_lossy(last).to_ascii_uppercase();
+            let fields: Vec<_> = line.split([' ', '(', ')']).filter(|s| !s.is_empty()).collect();
+            let section = fields.iter().rev().nth(1).copied().unwrap_or("");
+            if fields.get(2) != Some(&"FETCH")
+                || section.replace("BODY.PEEK[", "BODY[") != target.section
+                || target.written.is_some()
+            {
+                return Err(ImapError::BadResponse("unexpected FETCH section".into()));
+            }
+            if lit_len > target.limit {
+                return Err(ImapError::LimitExceeded {
+                    limit: "max_attachment_bytes",
+                    max: target.limit,
+                });
+            }
+            let mut left = lit_len;
+            while left > 0 {
+                let buf = reader.fill_buf().await?;
+                if buf.is_empty() {
+                    return Err(ImapError::BadResponse("incomplete body".into()));
                 }
-            })?;
-        if data.len() != lit_len {
-            return Err(ImapError::BadResponse(
-                "unexpected EOF while reading IMAP literal".into(),
-            ));
+                let n = buf.len().min(left);
+                tokio::io::AsyncWriteExt::write_all(target.writer, &buf[..n]).await?;
+                reader.consume(n);
+                left -= n;
+            }
+            target.written = Some(lit_len);
+        } else {
+            reader
+                .take(lit_len as u64)
+                .read_to_end(&mut data)
+                .await
+                .map_err(|e| {
+                    if e.kind() == std::io::ErrorKind::UnexpectedEof {
+                        ImapError::BadResponse("unexpected EOF while reading IMAP literal".into())
+                    } else {
+                        ImapError::Io(e)
+                    }
+                })?;
+            if data.len() != lit_len {
+                return Err(ImapError::BadResponse(
+                    "unexpected EOF while reading IMAP literal".into(),
+                ));
+            }
         }
         literals.push(data);
 
@@ -430,8 +550,35 @@ fn consume_budget(remaining: &mut usize, amount: usize, max: usize) -> Result<()
     Ok(())
 }
 
+pub(crate) struct NodeBudget {
+    max: usize,
+    left: usize,
+}
+
+impl NodeBudget {
+    pub(crate) const fn new(max: usize) -> Self {
+        Self { max, left: max }
+    }
+
+    fn consume(&mut self) -> Result<()> {
+        self.left = self.left.checked_sub(1).ok_or(ImapError::LimitExceeded {
+            limit: "max_response_nodes",
+            max: self.max,
+        })?;
+        Ok(())
+    }
+}
+
 /// Parses a [`RawFrame`] into a typed [`ResponseLine`], enforcing `max_paren_depth`.
 pub fn parse_frame(frame: &RawFrame, max_paren_depth: usize) -> Result<ResponseLine> {
+    let mut nodes = NodeBudget::new(usize::MAX);
+    parse_command_frame(frame, max_paren_depth, &mut nodes)
+}
+pub(crate) fn parse_command_frame(
+    frame: &RawFrame,
+    max_paren_depth: usize,
+    nodes: &mut NodeBudget,
+) -> Result<ResponseLine> {
     let first = frame.segments.first().map(Vec::as_slice).unwrap_or(&[]);
     if first.starts_with(b"+") {
         let rest = first.strip_prefix(b"+").unwrap_or(&[]);
@@ -440,7 +587,16 @@ pub fn parse_frame(frame: &RawFrame, max_paren_depth: usize) -> Result<ResponseL
     }
 
     if first.starts_with(b"* ") || first == b"*" {
-        let tokens = parse_frame_tokens(frame, 1, max_paren_depth)?;
+        let tokens = if let Some(status) = first
+            .split(|b| *b == b' ')
+            .nth(1)
+            .and_then(|s| std::str::from_utf8(s).ok())
+            .filter(|s| parse_status(s).is_some())
+        {
+            vec![ImapValue::Atom(status.to_ascii_uppercase())]
+        } else {
+            parse_tokens(frame, 1, max_paren_depth, nodes)?
+        };
         let raw_text = String::from_utf8_lossy(first.strip_prefix(b"* ").unwrap_or(&[])).into_owned();
         return Ok(ResponseLine::Untagged { tokens, raw_text });
     }
@@ -562,6 +718,15 @@ pub fn parse_frame_tokens(
     start_offset: usize,
     max_paren_depth: usize,
 ) -> Result<Vec<ImapValue>> {
+    let mut nodes = NodeBudget::new(usize::MAX);
+    parse_tokens(frame, start_offset, max_paren_depth, &mut nodes)
+}
+fn parse_tokens(
+    frame: &RawFrame,
+    start_offset: usize,
+    max_paren_depth: usize,
+    nodes: &mut NodeBudget,
+) -> Result<Vec<ImapValue>> {
     let max_paren_depth = max_paren_depth.min(128);
     let mut stack: Vec<Vec<ImapValue>> = vec![Vec::new()];
 
@@ -588,6 +753,9 @@ pub fn parse_frame_tokens(
             if b == b' ' || b == b'\t' {
                 i += 1;
                 continue;
+            }
+            if b != b')' {
+                nodes.consume()?;
             }
             if b == b'(' {
                 if stack.len() > max_paren_depth {
@@ -674,6 +842,7 @@ pub fn parse_frame_tokens(
         if let Some(lit) = frame.literals.get(seg_idx)
             && let Some(cur) = stack.last_mut()
         {
+            nodes.consume()?;
             cur.push(ImapValue::String(lit.clone()));
         }
     }

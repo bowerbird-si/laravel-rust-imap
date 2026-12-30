@@ -104,3 +104,29 @@ Every `diverged` row in [`parity.toml`](../parity.toml) is intentional:
   an error so two attachments with the same name can both be retained.
 - Rust text bodies use the Unicode replacement character for invalid UTF-8.
   PHP strings can retain those bytes. Use the raw message when exact bytes matter.
+
+## Sessions and message processing
+
+Each account lookup returns a separate client. An unknown name returns an error.
+Proxy settings return a configuration error because the transport connects directly.
+Use `IMAP_UNSAFE_DISABLE_TLS_VERIFICATION` for the explicit certificate check
+opt-out. The adapter ignores `IMAP_VALIDATE_CERT`.
+In JSON, use `unsafe_disable_tls_verification` for the same option.
+Discard streamed output if the download returns an error.
+After EXAMINE or a failed SELECT, select the folder again. Folder queries do
+this automatically. After an incomplete response, the next operation reconnects.
+Check the mailbox before repeating a write whose result is unknown.
+
+A MOVE fallback copies and marks the original as deleted. Single-message cleanup
+uses UID EXPUNGE when UIDPLUS is available. Otherwise the original stays flagged.
+Explicit EXPUNGE removes **all** messages marked for deletion in the mailbox.
+
+- `max_response_nodes` defaults to 1,048,576 parsed values per command. SEARCH
+  reads numeric results incrementally under the 50 MiB response budget so a
+  result can span more than the ordinary 64 KiB line limit.
+- `max_embedded_bytes` defaults to 25 MiB. If replacing all references to an
+  inline image would exceed that size, those references remain unchanged.
+- Thread lookup checks exact message IDs across up to 32 searches and 100
+  candidates. Query individual headers to continue a larger conversation.
+- Attachment names lose leading dots, trailing dots and spaces, and directional
+  controls. Reserved device names receive a prefix. Use a directory you control.

@@ -537,6 +537,11 @@ impl AccountConfig {
         if self.port == 0 {
             return Err(ImapError::InvalidConfig("port must be non-zero".into()));
         }
+        if self.proxy != ProxyConfig::default() {
+            return Err(ImapError::InvalidConfig(
+                "proxy transport is not supported".into(),
+            ));
+        }
         let proto = self.protocol.trim().to_ascii_lowercase();
         if !matches!(proto.as_str(), "imap" | "imap4" | "imap4rev1") {
             return Err(ImapError::UnsupportedProtocol(self.protocol.clone()));
@@ -827,17 +832,16 @@ impl Config {
         self.default_account = Some(name.into());
     }
 
-    /// Resolves an account configuration by name, falling back to the default account.
+    /// Resolves a named account. Only an omitted or empty name uses the default.
     ///
     /// PHP equivalent: `Config::getClientConfig($name)`.
     pub fn account_config(&self, name: Option<&str>) -> Result<&AccountConfig> {
         let key = match name {
-            Some(s) if !s.is_empty() && s != "null" => s,
+            Some(s) if !s.is_empty() => s,
             _ => self.default_account_name(),
         };
         self.accounts
             .get(key)
-            .or_else(|| self.accounts.get(self.default_account_name()))
             .ok_or_else(|| ImapError::InvalidConfig(format!("account `{key}` is not configured")))
     }
 
@@ -909,8 +913,10 @@ fn parse_account_json(val: &JsonValue) -> Result<AccountConfig> {
             _ => Encryption::Ssl,
         };
     }
-    if let Some(v) = val.get("validate_cert").and_then(JsonValue::as_bool)
-        && !v
+    if val
+        .get("unsafe_disable_tls_verification")
+        .and_then(JsonValue::as_bool)
+        == Some(true)
     {
         acct.tls_verification = TlsVerification::UnsafeSkipVerification;
     }

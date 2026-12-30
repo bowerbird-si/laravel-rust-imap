@@ -542,10 +542,13 @@ impl Attachment {
             ));
         }
 
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&dest)?;
+        let mut options = std::fs::OpenOptions::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.write(true).create_new(true).open(&dest)?;
         file.write_all(&self.content)?;
         file.flush()?;
         Ok(dest)
@@ -602,6 +605,7 @@ pub struct Message {
     pub raw_body: Vec<u8>,
     /// Decoded attachments.
     pub attachments: Vec<Attachment>,
+    max_embedded_bytes: usize,
 }
 
 impl Message {
@@ -798,6 +802,7 @@ impl Message {
             html_body: html_parts.join("\n"),
             raw_body,
             attachments,
+            max_embedded_bytes: limits.max_embedded_bytes,
         })
     }
 
@@ -941,6 +946,21 @@ impl<'a> MessageMask<'a> {
                 return html;
             }
             let needle = format!("cid:{}", att.id);
+            let count = html.matches(&needle).count();
+            let limit = self.message.max_embedded_bytes;
+            let size = att
+                .content
+                .len()
+                .div_ceil(3)
+                .saturating_mul(4)
+                .saturating_add(att.content_type.len())
+                .saturating_add("data:;base64, ".len());
+            if count == 0
+                || html.len() > limit
+                || size > needle.len().saturating_add((limit - html.len()) / count)
+            {
+                return html;
+            }
             let replacement = format!(
                 "data:{};base64, {}",
                 att.content_type,
@@ -957,12 +977,14 @@ impl<'a> MessageMask<'a> {
 pub fn sanitize_attachment_filename(raw: &str, fallback_hash: Option<&str>) -> String {
     // Decode RFC 2231 `charset'lang'percent-encoded` or RFC 2047 `=?charset?Q|B?...?=` if present.
     let decoded = decode_filename_value(raw);
-    let started_with_dotdot = decoded.starts_with("..");
 
     // Strip path separators, NUL, colon, and ASCII control characters.
     let mut cleaned = String::with_capacity(decoded.len());
     for ch in decoded.chars() {
-        if matches!(ch, '/' | '\\' | '\0' | ':') || ch.is_control() {
+        if matches!(ch, '/' | '\\' | '\0' | ':')
+            || ch.is_control()
+            || matches!(ch,'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
+        {
             continue;
         }
         cleaned.push(ch);
@@ -983,15 +1005,31 @@ pub fn sanitize_attachment_filename(raw: &str, fallback_hash: Option<&str>) -> S
         }
     }
 
-    let trimmed = if started_with_dotdot {
-        collapsed.trim_start_matches('.').to_owned()
-    } else {
-        collapsed
-    };
-    let trimmed = trimmed.trim().to_owned();
-
+    let trimmed = collapsed.trim_matches(|c: char| c == '.' || c.is_whitespace());
+    let stem = trimmed
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_ascii_uppercase();
+    let reserved = matches!(
+        stem.as_str(),
+        "CON" | "AUX" | "NUL" | "PRN" | "CONIN$" | "CONOUT$"
+    ) || stem
+        .strip_prefix("COM")
+        .or_else(|| stem.strip_prefix("LPT"))
+        .is_some_and(|s| {
+            matches!(
+                s,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        });
     // Truncate cleanly to <= 255 UTF-8 bytes.
-    let mut bounded = String::new();
+    let mut bounded = if reserved {
+        String::from("_")
+    } else {
+        String::new()
+    };
     for ch in trimmed.chars() {
         if bounded.len() + ch.len_utf8() > 255 {
             break;
@@ -999,6 +1037,7 @@ pub fn sanitize_attachment_filename(raw: &str, fallback_hash: Option<&str>) -> S
         bounded.push(ch);
     }
 
+    bounded.truncate(bounded.trim_end_matches([' ', '.']).len());
     if bounded.is_empty() || bounded == "." || bounded == ".." {
         match fallback_hash {
             Some(h) if !h.is_empty() => format!("attachment-{h}"),
